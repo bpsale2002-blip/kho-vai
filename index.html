@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
-<title>Kho Vải – Việt Thắng</title>
+<title>Tồn kho Việt Thắng</title>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
 <style>
 :root{--blue:#1565c0;--blue2:#1e88e5;--light:#e3f2fd;--bg:#f3f7fc;--text:#14253a;--muted:#6b7c93;--line:#d9e4f2;--red:#d32f2f;--green:#2e7d32;--orange:#e65100}
@@ -90,6 +90,9 @@ td.n,th.n{text-align:right}
 #load.on{display:flex}
 #load i{width:38px;height:38px;border:4px solid var(--light);border-top-color:var(--blue);border-radius:50%;animation:sp 0.8s linear infinite}
 @keyframes sp{to{transform:rotate(360deg)}}
+#modeBar{gap:8px;padding:10px 12px;background:#fff;border-bottom:1px solid var(--line);max-width:920px;margin:0 auto}
+#modeBar button{flex:1;border:2px solid var(--line);background:#fff;border-radius:12px;padding:10px 6px;font-size:15px;font-weight:700;color:var(--muted);cursor:pointer}
+#modeBar button.on{background:var(--blue);color:#fff;border-color:var(--blue)}
 .vtg{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
 .vtc{border:1px solid var(--line);border-radius:12px;padding:10px;background:#fff}
 .vtc.am{border-color:var(--red);background:#fff5f5}.vtc.thap{border-color:var(--orange);background:#fffaf3}
@@ -118,7 +121,8 @@ td.n,th.n{text-align:right}
 </style>
 </head>
 <body>
-<header><h1>KHO VẢI TRẮNG<small id="who">Công ty TNHH Việt Thắng</small></h1><button id="out" style="display:none" onclick="logout()">Đăng xuất</button></header>
+<header><h1>TỒN KHO VIỆT THẮNG<small id="who">Công ty TNHH Việt Thắng</small></h1><button id="out" style="display:none" onclick="logout()">Đăng xuất</button></header>
+<div id="modeBar" style="display:none"></div>
 <div id="demoBar" class="demo" style="display:none">Bản dùng thử — dữ liệu mẫu, chưa kết nối Google Sheet. PIN thử: <b>1234</b> (quản lý) / <b>5678</b> (thủ kho)</div>
 <main id="main"></main>
 <nav id="nav" style="display:none"></nav>
@@ -133,7 +137,7 @@ const API_URL = 'https://script.google.com/macros/s/AKfycby078tsQOaa9DhX9ucWc_ZZ
 /* ========================================================================== */
 
 const DEMO = !API_URL;
-const S = { pin:'', user:null, data:{maVai:[],cay:[],giaoDich:[]}, tab:'ton', selVai:'', q:'', x:{maVai:'',sel:{}}, ls:null, editMa:null };
+const S = { pin:'', user:null, data:{maVai:[],cay:[],giaoDich:[]}, tab:(() => { try { return localStorage.getItem('khovai_mode') === 'vt' ? 'vt' : 'ton'; } catch (e) { return 'ton'; } })(), mode:(() => { try { return localStorage.getItem('khovai_mode') || 'vai'; } catch (e) { return 'vai'; } })(), selVai:'', q:'', x:{maVai:'',sel:{}}, ls:null, editMa:null };
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const r2 = n => Math.round((+n || 0) * 100) / 100;
@@ -176,9 +180,9 @@ $('#modal').addEventListener('click', e => { if (e.target.id === 'modal') closeM
 
 /* ---------- đăng nhập ---------- */
 function renderLogin() {
-  $('#nav').style.display = 'none'; $('#out').style.display = 'none';
+  $('#nav').style.display = 'none'; $('#out').style.display = 'none'; $('#modeBar').style.display = 'none';
   $('#who').textContent = 'Công ty TNHH Việt Thắng';
-  $('#main').innerHTML = `<div class="login card"><div class="logo">🧵</div><h3>Quản lý kho vải trắng</h3>
+  $('#main').innerHTML = `<div class="login card"><div class="logo">🧵</div><h3>Tồn kho Việt Thắng</h3>
     <label>Nhập mã PIN của bạn</label><input id="pin" type="password" inputmode="numeric" autocomplete="off" onkeydown="if(event.key==='Enter')login()">
     <button class="btn full" onclick="login()">Đăng nhập</button></div>`;
   setTimeout(() => $('#pin') && $('#pin').focus(), 50);
@@ -189,24 +193,28 @@ async function login() {
     S.user = await api('login');
     try { localStorage.setItem('khovai_pin', S.pin); } catch (e) {}
     await api('getAll');
-    S.tab = 'ton'; render(); moTuHash();
+    S.tab = S.mode === 'vt' ? 'vt' : 'ton'; render(); moTuHash();
   });
 }
 function logout() { S.user = null; S.pin = ''; try { localStorage.removeItem('khovai_pin'); } catch (e) {} renderLogin(); }
 
 /* ---------- khung chính ---------- */
 const TABS = [
-  { k:'ton', i:'📦', t:'Tồn kho' }, { k:'nhap', i:'📥', t:'Nhập' }, { k:'xuat', i:'📤', t:'Xuất' }, { k:'cat', i:'✂️', t:'Cắt lẻ' }, { k:'vt', i:'🎨', t:'Mực·Giấy' },
+  { k:'ton', i:'📦', t:'Tồn kho' }, { k:'nhap', i:'📥', t:'Nhập' }, { k:'xuat', i:'📤', t:'Xuất' }, { k:'cat', i:'✂️', t:'Cắt lẻ' },
   { k:'ls', i:'🕘', t:'Lịch sử' }, { k:'ma', i:'⚙️', t:'Mã vải', ql:true }
 ];
+const VT_TABS = [{ k:'vt', i:'📦', t:'Tồn mực & giấy' }, { k:'vtls', i:'🕘', t:'Lịch sử' }];
 function go(k) { S.tab = k; render(); window.scrollTo(0, 0); }
+function setMode(m) { S.mode = m; S.tab = m === 'vt' ? 'vt' : 'ton'; try { localStorage.setItem('khovai_mode', m); } catch (e) {} render(); window.scrollTo(0, 0); }
 function render() {
   if (!S.user) return renderLogin();
   $('#who').textContent = S.user.ten + (isQL() ? ' · Quản lý' : ' · Thủ kho');
   $('#out').style.display = '';
   $('#nav').style.display = 'flex';
-  $('#nav').innerHTML = TABS.filter(t => !t.ql || isQL()).map(t => `<button class="${S.tab === t.k ? 'on' : ''}" onclick="go('${t.k}')"><span class="i">${t.i}</span>${t.t}</button>`).join('');
-  ({ ton:viewTon, nhap:viewNhap, xuat:viewXuat, cat:viewCat, vt:viewVt, ls:viewLs, ma:viewMa })[S.tab]();
+  $('#modeBar').style.display = 'flex';
+  $('#modeBar').innerHTML = `<button class="${S.mode === 'vt' ? '' : 'on'}" onclick="setMode('vai')">🧵 Vải</button><button class="${S.mode === 'vt' ? 'on' : ''}" onclick="setMode('vt')">🎨 Mực & Giấy</button>`;
+  $('#nav').innerHTML = (S.mode === 'vt' ? VT_TABS : TABS).filter(t => !t.ql || isQL()).map(t => `<button class="${S.tab === t.k ? 'on' : ''}" onclick="go('${t.k}')"><span class="i">${t.i}</span>${t.t}</button>`).join('');
+  ({ ton:viewTon, nhap:viewNhap, xuat:viewXuat, cat:viewCat, vt:() => { vtInit(); S.vt.tab = 'ton'; viewVt(); }, vtls:() => { vtInit(); S.vt.tab = 'ls'; viewVt(); }, ls:viewLs, ma:viewMa })[S.tab]();
 }
 
 /* ---------- dữ liệu dùng chung ---------- */
@@ -509,11 +517,12 @@ async function catLe() {
 const NHOM_VT = ['MỰC IN', 'GIẤY IN', 'GIẤY LÓT'];
 const LOAI_VT = { DAUKY: 'Tồn đầu kỳ', NHAP: 'Nhập', DUNG: 'Dùng', KIEMKE: 'Kiểm kê' };
 const mauMuc = t => { t = String(t).toUpperCase(); return /ĐEN/.test(t) ? '#212121' : /ĐỎ/.test(t) ? '#e53935' : /XANH/.test(t) ? '#1e88e5' : /VÀNG/.test(t) ? '#fdd835' : '#90a4ae'; };
+const vtInit = () => { S.vt = S.vt || { tab: 'ton', tu: '', den: '', nhom: '' }; };
 const vtGet = ma => (S.data.vatTu || []).find(x => String(x.MaVT) === String(ma));
 function viewVt() {
   S.vt = S.vt || { tab: 'ton', tu: '', den: '', nhom: '' };
   const v = S.vt;
-  let h = `<div class="chips" style="margin-bottom:12px"><button class="${v.tab === 'ton' ? 'on' : ''}" onclick="S.vt.tab='ton';viewVt()">📦 Tồn mực & giấy</button><button class="${v.tab === 'ls' ? 'on' : ''}" onclick="S.vt.tab='ls';viewVt()">🕘 Lịch sử</button></div>`;
+  let h = '';
   if (v.tab === 'ton') {
     NHOM_VT.forEach(n => {
       const items = (S.data.vatTu || []).filter(x => x.Nhom === n);
@@ -700,7 +709,7 @@ function moTuHash() {
   const c = S.data.cay.find(x => String(x.MaCay) === code);
   history.replaceState(null, '', appUrl());
   if (!c) return toast('Không tìm thấy cây ' + code, true);
-  S.tab = 'ton'; S.selVai = String(c.MaVai); S.q = code; render();
+  S.mode = 'vai'; S.tab = 'ton'; S.selVai = String(c.MaVai); S.q = code; render();
   if (c.TrangThai === 'Đã hủy' || r2(c.MetCon) <= 0) toast('Cây ' + code + ' đã ' + (c.TrangThai === 'Đã hủy' ? 'hủy' : 'xuất hết'), true);
   else moCay(code);
 }
