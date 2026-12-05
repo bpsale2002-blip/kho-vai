@@ -367,32 +367,40 @@ function viewNhap() {
     <label>Mã vải</label><select id="nVai">${vaiOptions(S.selVai || String((S.data.maVai[0] || {}).MaVai || ''))}</select>
     <div class="two"><div><label>Ngày nhập</label><input id="nNgay" type="date" value="${today()}"></div>
     <div><label>Số lô</label><input id="nLo" placeholder="VD: L1205"></div></div>
-    <div class="two"><div><label>Nhà cung cấp</label><input id="nNcc" list="nccList" placeholder="Tên NCC"></div>
-    <div><label>Vị trí để</label><input id="nVt" placeholder="VD: Kệ A2"></div></div>
+    <label>Nhà cung cấp</label><input id="nNcc" list="nccList" placeholder="Tên NCC">
+    <div class="two"><div><label>Chồng số</label><input id="nVt" placeholder="VD: A1" oninput="pvNhap()"></div>
+    <div><label>Bắt đầu từ lớp</label><input id="nLop" type="number" inputmode="numeric" value="1" min="1" oninput="pvNhap()"></div></div>
     <datalist id="nccList">${[...new Set(S.data.cay.map(c => c.NhaCungCap).filter(Boolean))].map(n => `<option value="${esc(n)}">`).join('')}</datalist>
-    <label>Số mét từng cây</label>
-    <textarea id="nMet" inputmode="decimal" placeholder="Mỗi cây một số, cách nhau bằng dấu cách hoặc xuống dòng.&#10;VD: 100 98,5 102.3&#10;Viết 100x5 = 5 cây, mỗi cây 100 m" oninput="pvNhap()"></textarea>
+    <label>Số mét từng cây — <b>mỗi dòng là 1 lớp</b></label>
+    <textarea id="nMet" inputmode="decimal" style="min-height:150px" placeholder="Mỗi dòng = 1 lớp, mỗi số = 1 cây (cách nhau bằng dấu cách).&#10;VD:&#10;164 165 152 160 158 161 150&#10;163 159 157 160 162 155 158&#10;Viết 100x7 = 7 cây, mỗi cây 100 m" oninput="pvNhap()"></textarea>
     <div class="pv" id="nPv">Chưa có cây nào.</div>
     <label>Ghi chú</label><input id="nGc" placeholder="Không bắt buộc">
     <button class="btn full" onclick="nhap()">Lưu nhập kho</button></div><div id="nKq"></div>`;
 }
+function docLop() {
+  const lops = String($('#nMet').value).split('\n').map(l => l.trim()).filter(Boolean).map(parseMet);
+  const start = Math.max(1, parseInt($('#nLop').value, 10) || 1), ch = $('#nVt').value.trim();
+  const ok = [], vts = [], bad = [];
+  lops.forEach((x, i) => { bad.push(...x.bad); x.ok.forEach(m => { ok.push(m); vts.push(ch ? 'Chồng ' + ch + ' · Lớp ' + (start + i) : (lops.length > 1 ? 'Lớp ' + (start + i) : '')); }); });
+  return { lops, start, ch, ok, vts, bad };
+}
 function pvNhap() {
-  const { ok, bad } = parseMet($('#nMet').value);
-  $('#nPv').innerHTML = (ok.length ? `<b>${ok.length} cây</b> · tổng <b>${fm(ok.reduce((a, b) => a + b, 0))} m</b>` : 'Chưa có cây nào.')
+  const { lops, start, ch, ok, bad } = docLop(), sum = a => a.reduce((s, b) => s + b, 0);
+  $('#nPv').innerHTML = (ok.length ? `<b>${ok.length} cây</b> · tổng <b>${fm(sum(ok))} m</b>` + lops.map((x, i) => `<br>${ch ? 'Chồng ' + esc(ch) + ' · ' : ''}Lớp ${start + i}: ${x.ok.length} cây · ${fm(sum(x.ok))} m`).join('') : 'Chưa có cây nào.')
     + (bad.length ? ` <span class="err">· Không hiểu: ${esc(bad.join(', '))}</span>` : '');
 }
 async function nhap() {
-  const { ok, bad } = parseMet($('#nMet').value);
+  const { lops, start, ok, vts, bad } = docLop();
   if (bad.length) return toast('Có số mét không hợp lệ: ' + bad.join(', '), true);
   if (!ok.length) return toast('Chưa nhập số mét cây vải', true);
   const maVai = $('#nVai').value;
   await run(async () => {
-    const r = await api('nhapKho', { maVai, ngay: $('#nNgay').value, soLo: $('#nLo').value.trim(), ncc: $('#nNcc').value.trim(), viTri: $('#nVt').value.trim(), ghiChu: $('#nGc').value.trim(), cays: ok });
+    const r = await api('nhapKho', { maVai, ngay: $('#nNgay').value, soLo: $('#nLo').value.trim(), ncc: $('#nNcc').value.trim(), viTri: '', viTris: vts, ghiChu: $('#nGc').value.trim(), cays: ok });
     toast(`Đã nhập ${r.codes.length} cây · ${fm(r.tong)} m`);
-    $('#nMet').value = ''; pvNhap();
+    $('#nMet').value = ''; $('#nLop').value = start + lops.length; pvNhap();
     $('#nKq').innerHTML = `<div class="card"><h3>✅ Đã nhập ${r.codes.length} cây ${esc(maVai)} · ${fm(r.tong)} m</h3>
       <div class="sub" style="margin-bottom:6px">In tem dán đầu cây vải (hoặc ghi tay mã cây):</div>
-      <div class="codes">${r.codes.map((c, i) => esc(c) + ' — ' + fm(ok[i]) + ' m').join('<br>')}</div>
+      <div class="codes">${r.codes.map((c, i) => esc(c) + ' — ' + fm(ok[i]) + ' m' + (vts[i] ? ' · ' + esc(vts[i]) : '')).join('<br>')}</div>
       <button class="btn full" id="nTem">🖨 In ${r.codes.length} tem QR</button></div>`;
     $('#nTem').onclick = () => moTem(r.codes);
   });
@@ -793,9 +801,10 @@ async function luuMa() {
 
 /* ---------- PHIẾU XUẤT KHO ---------- */
 const CTY = { ten: 'CÔNG TY TNHH KỸ THUẬT SỐ VIỆT THẮNG', dc: '692 Hương Lộ 2, Khu phố 4, Phường Bình Trị Đông, TP.HCM' };
+const vtCay = ma => String((S.data.cay.find(c => String(c.MaCay) === String(ma)) || {}).ViTri || '');
 const phieuRows = so => S.data.giaoDich.filter(g => String(g.SoPhieu) === String(so)).slice().reverse();
 function phieuHtml(so) {
-  const rs = phieuRows(so), g0 = rs[0], cat = g0.Loai === 'CATLE';
+  const rs = phieuRows(so).sort((a, b) => vtCay(a.MaCay).localeCompare(vtCay(b.MaCay), 'vi', { numeric: true }) || String(a.MaCay).localeCompare(String(b.MaCay))), g0 = rs[0], cat = g0.Loai === 'CATLE';
   const tong = rs.reduce((a, g) => a + +g.SoMet, 0);
   return `<div class="pz">
     <div class="hd"><div><b>${CTY.ten}</b><br>${CTY.dc}</div><div style="text-align:right">Số: <b>${esc(so)}</b><br>Ngày: ${dmy(g0.ThoiGian)}</div></div>
@@ -803,9 +812,9 @@ function phieuHtml(so) {
     <div class="info"><div>Người nhận: <b>${esc(g0.NguoiNhan) || '……………………………………'}</b></div>
       <div>Mã đơn / phiếu SX: <b>${esc(g0.MaDon) || '……………………'}</b></div>
       ${g0.GhiChu ? `<div>${cat ? 'Mục đích' : 'Ghi chú'}: ${esc(g0.GhiChu)}</div>` : ''}</div>
-    <table><tr><th style="text-align:center">STT</th><th>Mã cây</th><th>Mã vải</th><th>Tên vải</th><th class="n">Số mét ${cat ? 'cắt' : 'xuất'}</th><th class="n">Cây còn lại</th></tr>
-    ${rs.map((g, i) => `<tr><td style="text-align:center">${i + 1}</td><td>${esc(g.MaCay)}</td><td>${esc(g.MaVai)}</td><td>${esc(tenVai(g.MaVai))}</td><td class="n">${fm(g.SoMet)}</td><td class="n">${fm(g.MetSau)}</td></tr>`).join('')}
-    <tr><td colspan="4" style="text-align:right"><b>Tổng cộng (${rs.length} cây)</b></td><td class="n"><b>${fm(tong)} m</b></td><td></td></tr></table>
+    <table><tr><th style="text-align:center">STT</th><th>Mã cây</th><th>Vải</th><th>Vị trí</th><th class="n">Số mét ${cat ? 'cắt' : 'xuất'}</th><th class="n">Cây còn lại</th><th style="width:30px;text-align:center">✓</th></tr>
+    ${rs.map((g, i) => `<tr><td style="text-align:center">${i + 1}</td><td>${esc(g.MaCay)}</td><td>${esc(g.MaVai)} ${esc(tenVai(g.MaVai))}</td><td><b>${esc(vtCay(g.MaCay))}</b></td><td class="n">${fm(g.SoMet)}</td><td class="n">${fm(g.MetSau)}</td><td></td></tr>`).join('')}
+    <tr><td colspan="4" style="text-align:right"><b>Tổng cộng (${rs.length} cây)</b></td><td class="n"><b>${fm(tong)} m</b></td><td></td><td></td></tr></table>
     <div class="ky"><div><b>Thủ kho xuất</b><br><i>(Ký, ghi rõ họ tên)</i><div class="sp"></div>${esc(g0.NguoiThucHien)}</div>
       <div><b>Người nhận</b><br><i>(Ký, ghi rõ họ tên)</i><div class="sp"></div>${esc(g0.NguoiNhan)}</div></div>
   </div>`;
@@ -857,7 +866,7 @@ function moTem(codes) {
           <div class="cty">VIỆT THẮNG</div><div class="mc">${esc(code)}</div>
           <div class="ln">${esc(c.MaVai || '')} · ${esc(tenVai(c.MaVai))}</div>
           <div class="ln">Dài: <b>${fm(c.MetNhap)} m</b>${c.SoLo ? ' · Lô ' + esc(c.SoLo) : ''}</div>
-          <div class="ln">Nhập: ${dmy(c.NgayNhap)}</div></div></div>`;
+          <div class="ln">Nhập: ${dmy(c.NgayNhap)}${c.ViTri ? ' · ' + esc(c.ViTri) : ''}</div></div></div>`;
       });
       const p = $('#print');
       p.className = k;
@@ -937,7 +946,7 @@ function demoApi(action, req) {
       let max = 0; DB.cay.forEach(c => { if (c.MaCay.startsWith(prefix)) max = Math.max(max, parseInt(c.MaCay.slice(prefix.length), 10)); });
       const codes = req.cays.map((m, i) => {
         const code = prefix + p2(max + i + 1);
-        DB.cay.push({ MaCay:code, MaVai:req.maVai, SoLo:req.soLo, NhaCungCap:req.ncc, NgayNhap:req.ngay, MetNhap:r2(m), MetCon:r2(m), ViTri:req.viTri, TrangThai:'Còn', GhiChu:req.ghiChu, NguoiNhap:user.ten });
+        DB.cay.push({ MaCay:code, MaVai:req.maVai, SoLo:req.soLo, NhaCungCap:req.ncc, NgayNhap:req.ngay, MetNhap:r2(m), MetCon:r2(m), ViTri:(req.viTris && req.viTris[i]) || req.viTri, TrangThai:'Còn', GhiChu:req.ghiChu, NguoiNhap:user.ten });
         log({ Loai:'NHAP', MaCay:code, MaVai:req.maVai, SoMet:r2(m), MetTruoc:0, MetSau:r2(m), GhiChu:[req.ncc, req.soLo && 'Lô ' + req.soLo].filter(Boolean).join(' · ') });
         return code;
       });
