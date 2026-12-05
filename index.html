@@ -58,7 +58,7 @@ textarea{min-height:90px;resize:vertical}
 .row .r{text-align:right;white-space:nowrap}
 .sub{font-size:12.5px;color:var(--muted)}
 .tag{display:inline-block;font-size:11px;padding:1px 7px;border-radius:20px;background:#fff3e0;color:var(--orange);font-weight:600;vertical-align:middle}
-.t-NHAP{background:#e8f5e9;color:var(--green)}.t-XUAT{background:var(--light);color:var(--blue)}.t-KIEMKE{background:#f3e5f5;color:#7b1fa2}.t-HUY{background:#ffebee;color:var(--red)}.t-CATLE{background:#fff3e0;color:var(--orange)}.t-LOI{background:#ffebee;color:var(--red)}
+.t-NHAP{background:#e8f5e9;color:var(--green)}.t-XUAT{background:var(--light);color:var(--blue)}.t-KIEMKE{background:#f3e5f5;color:#7b1fa2}.t-HUY{background:#ffebee;color:var(--red)}.t-CATLE{background:#fff3e0;color:var(--orange)}.t-LOI{background:#ffebee;color:var(--red)}.t-TRADU{background:#e8f5e9;color:var(--green)}
 .bars .b{margin:7px 0}.bars .b .t{display:flex;justify-content:space-between;font-size:13.5px;gap:8px}.bars .b .k{height:10px;background:#eef3fa;border-radius:5px;margin-top:3px;overflow:hidden}.bars .b .k i{display:block;height:100%;background:var(--red);border-radius:5px}
 .chips{display:flex;flex-wrap:wrap;gap:6px}.chips button{border:1px solid var(--line);background:#fff;border-radius:20px;padding:8px 13px;font-size:13.5px;color:var(--text);cursor:pointer}.chips button.on{background:var(--blue);color:#fff;border-color:var(--blue)}
 .xrow.pick{cursor:pointer;padding-left:6px;padding-right:6px;border-radius:8px}.xrow.pick.on{background:var(--light)}.xrow input[type=radio]{width:20px;height:20px;flex:none;pointer-events:none}
@@ -159,7 +159,7 @@ const ymd = d => d.getFullYear() + '-' + p2(d.getMonth() + 1) + '-' + p2(d.getDa
 const today = () => ymd(new Date());
 const dmy = s => { s = String(s || ''); return s.length >= 10 ? s.slice(8,10) + '/' + s.slice(5,7) + '/' + s.slice(0,4) + s.slice(10) : s; };
 const isQL = () => S.user && S.user.vaiTro === 'quanly';
-const LOAI = { NHAP:'Nhập', XUAT:'Xuất', CATLE:'Cắt lẻ', KIEMKE:'Kiểm kê', HUY:'Hủy' };
+const LOAI = { NHAP:'Nhập', XUAT:'Xuất', TRADU:'Nhập số dư', CATLE:'Cắt lẻ', KIEMKE:'Kiểm kê', HUY:'Hủy' };
 
 /* ---------- giao tiếp máy chủ ---------- */
 async function api(action, data = {}) {
@@ -698,11 +698,11 @@ async function ghiLoiVai() {
 const pctLoi = (l, d) => d > 0 ? (l / d * 100).toLocaleString('vi-VN', { maximumFractionDigits: 1 }) + '%' : '–';
 function tkLoiVai() {
   const v = S.lv, inR = g => { const d = String(g.ThoiGian).slice(0, 10); return d >= v.tu && d <= v.den; };
-  const gd = S.data.giaoDich.filter(inR), loi = gd.filter(g => g.Loai === 'LOI'), xd = gd.filter(g => g.Loai === 'XUAT' || g.Loai === 'CATLE');
-  const tong = loi.reduce((a, g) => a + +g.SoMet, 0), dung = xd.reduce((a, g) => a + +g.SoMet, 0);
+  const gd = S.data.giaoDich.filter(inR), loi = gd.filter(g => g.Loai === 'LOI'), xd = gd.filter(g => g.Loai === 'XUAT' || g.Loai === 'CATLE' || g.Loai === 'TRADU'), sg = g => g.Loai === 'TRADU' ? -g.SoMet : +g.SoMet;
+  const tong = loi.reduce((a, g) => a + +g.SoMet, 0), dung = xd.reduce((a, g) => a + sg(g), 0);
   const theoLoai = {}, theoCd = {}, theoMa = {};
   loi.forEach(g => { const k = loaiLoi(g.GhiChu); theoLoai[k] = (theoLoai[k] || 0) + +g.SoMet; const c = g.NguoiNhan || 'Không rõ'; theoCd[c] = (theoCd[c] || 0) + +g.SoMet; const m = String(g.MaVai); theoMa[m] = theoMa[m] || { l: 0, d: 0 }; theoMa[m].l += +g.SoMet; });
-  xd.forEach(g => { const m = String(g.MaVai); if (theoMa[m]) theoMa[m].d += +g.SoMet; });
+  xd.forEach(g => { const m = String(g.MaVai); if (theoMa[m]) theoMa[m].d += sg(g); });
   $('#tkLV').innerHTML = `<div class="sum" style="margin-top:12px"><div><b style="color:var(--red)">${fm(tong)}</b><span>mét lỗi</span></div><div><b>${fm(dung)}</b><span>mét xuất dùng</span></div><div><b>${pctLoi(tong, dung)}</b><span>tỉ lệ lỗi</span></div></div>
     <h3 style="font-size:14px;margin:12px 0 4px">Theo loại lỗi</h3>${bars(theoLoai, 'm')}
     ${loi.length ? `<h3 style="font-size:14px;margin:14px 0 4px">Theo nơi phát hiện</h3>${bars(theoCd, 'm')}` : ''}
@@ -777,7 +777,7 @@ function lsList() {
       && (!q || [g.MaCay, g.MaDon, g.NguoiNhan, g.NguoiThucHien, g.GhiChu].join(' ').toLowerCase().includes(q));
   });
   const bc = {};
-  list.forEach(g => { const k = String(g.MaVai); bc[k] = bc[k] || { n:0, x:0, c:0, k:0 }; if (g.Loai === 'NHAP') bc[k].n += +g.SoMet; else if (g.Loai === 'XUAT') bc[k].x += +g.SoMet; else if (g.Loai === 'CATLE') bc[k].c += +g.SoMet; else if (g.Loai !== 'LOI') bc[k].k += +g.SoMet; });
+  list.forEach(g => { const k = String(g.MaVai); bc[k] = bc[k] || { n:0, x:0, c:0, k:0 }; if (g.Loai === 'NHAP') bc[k].n += +g.SoMet; else if (g.Loai === 'XUAT') bc[k].x += +g.SoMet; else if (g.Loai === 'TRADU') bc[k].x -= +g.SoMet; else if (g.Loai === 'CATLE') bc[k].c += +g.SoMet; else if (g.Loai !== 'LOI') bc[k].k += +g.SoMet; });
   const keys = Object.keys(bc).sort();
   let h = keys.length ? `<div class="card"><h3>Tổng hợp trong khoảng đã chọn</h3><table><tr><th>Mã vải</th><th class="n">Nhập (m)</th><th class="n">Xuất (m)</th><th class="n">Cắt lẻ (m)</th><th class="n">Điều chỉnh</th></tr>
     ${keys.map(k => `<tr><td><b>${esc(k)}</b> <span class="sub">${esc(tenVai(k))}</span></td><td class="n">${fm(bc[k].n)}</td><td class="n">${fm(bc[k].x)}</td><td class="n">${fm(bc[k].c)}</td><td class="n">${bc[k].k ? fm(bc[k].k) : '–'}</td></tr>`).join('')}</table></div>` : '';
@@ -785,7 +785,7 @@ function lsList() {
       <span class="tag t-${esc(g.Loai)}">${LOAI[g.Loai] || esc(g.Loai)}</span> <b>${esc(g.MaCay)}</b>${g.SoPhieu && g.Loai !== 'LOI' ? ` <button class="mini" style="margin:0 0 0 4px" data-p="${esc(g.SoPhieu)}" onclick="moPhieu(this.dataset.p)">🖨 ${esc(g.SoPhieu)}</button>` : ''}
       <div class="sub">${dmy(g.ThoiGian)} · ${esc(g.NguoiThucHien)}${g.MaDon ? ' · Đơn <b>' + esc(g.MaDon) + '</b>' : ''}${g.NguoiNhan ? ' · → ' + esc(g.NguoiNhan) : ''}</div>
       ${g.GhiChu ? `<div class="sub">${esc(g.GhiChu)}</div>` : ''}</div>
-      <div class="r"><b style="color:${g.Loai === 'NHAP' ? 'var(--green)' : g.Loai === 'XUAT' ? 'var(--blue)' : g.Loai === 'CATLE' ? 'var(--orange)' : 'var(--muted)'}">${(g.Loai === 'XUAT' || g.Loai === 'CATLE' || g.Loai === 'LOI') ? '−' : (+g.SoMet > 0 ? '+' : '')}${fm(g.SoMet)} m</b>
+      <div class="r"><b style="color:${g.Loai === 'NHAP' || g.Loai === 'TRADU' ? 'var(--green)' : g.Loai === 'XUAT' ? 'var(--blue)' : g.Loai === 'CATLE' ? 'var(--orange)' : 'var(--muted)'}">${(g.Loai === 'XUAT' || g.Loai === 'CATLE' || g.Loai === 'LOI') ? '−' : (+g.SoMet > 0 ? '+' : '')}${fm(g.SoMet)} m</b>
       <div class="sub">${fm(g.MetTruoc)} → ${fm(g.MetSau)}</div></div></div>`).join('') : '<div class="empty">Không có giao dịch nào.</div>'}</div>`;
   $('#lsOut').innerHTML = h;
 }
@@ -816,19 +816,25 @@ async function luuMa() {
 /* ---------- PHIẾU XUẤT KHO ---------- */
 const CTY = { ten: 'CÔNG TY TNHH KỸ THUẬT SỐ VIỆT THẮNG', dc: '692 Hương Lộ 2, Khu phố 4, Phường Bình Trị Đông, TP.HCM' };
 const vtCay = ma => String((S.data.cay.find(c => String(c.MaCay) === String(ma)) || {}).ViTri || '');
-const phieuRows = so => S.data.giaoDich.filter(g => String(g.SoPhieu) === String(so)).slice().reverse();
+const phieuRows = so => S.data.giaoDich.filter(g => String(g.SoPhieu) === String(so) && g.Loai !== 'TRADU').slice().reverse();
+const duPhieu = so => { const o = {}; S.data.giaoDich.forEach(g => { if (String(g.SoPhieu) === String(so) && g.Loai === 'TRADU') o[g.MaCay] = r2((o[g.MaCay] || 0) + +g.SoMet); }); return o; };
+// Chồng tăng dần; trong 1 chồng lớp lớn (trên cùng) lên trước — lớp tính từ dưới lên
+const vtG = g => String(g.ViTri || vtCay(g.MaCay));
+const vtKey = g => { const v = vtG(g), x = v.match(/^Chồng (.+?) · Lớp (\d+)$/); return x ? { ch: x[1], lop: +x[2], v } : { ch: v || '\uffff', lop: -1, v }; };
+const cmpViTri = (a, b) => { const x = vtKey(a), y = vtKey(b); return x.ch.localeCompare(y.ch, 'vi', { numeric: true }) || (y.lop - x.lop) || String(a.MaCay).localeCompare(String(b.MaCay)); };
 function phieuHtml(so) {
-  const rs = phieuRows(so).sort((a, b) => vtCay(a.MaCay).localeCompare(vtCay(b.MaCay), 'vi', { numeric: true }) || String(a.MaCay).localeCompare(String(b.MaCay))), g0 = rs[0], cat = g0.Loai === 'CATLE';
-  const tong = rs.reduce((a, g) => a + +g.SoMet, 0);
+  const rs = phieuRows(so).sort(cmpViTri), g0 = rs[0], cat = g0.Loai === 'CATLE';
+  const tong = rs.reduce((a, g) => a + +g.SoMet, 0), du = cat ? {} : duPhieu(so), tDu = Object.values(du).reduce((a, b) => a + b, 0), coDu = Object.keys(du).length;
   return `<div class="pz">
     <div class="hd"><div><b>${CTY.ten}</b><br>${CTY.dc}</div><div style="text-align:right">Số: <b>${esc(so)}</b><br>Ngày: ${dmy(g0.ThoiGian)}</div></div>
     <h2>${cat ? 'PHIẾU CẮT LẺ VẢI' : 'PHIẾU XUẤT KHO VẢI'}</h2>
     <div class="info"><div>Người nhận: <b>${esc(g0.NguoiNhan) || '……………………………………'}</b></div>
       <div>Mã đơn / phiếu SX: <b>${esc(g0.MaDon) || '……………………'}</b></div>
       ${g0.GhiChu ? `<div>${cat ? 'Mục đích' : 'Ghi chú'}: ${esc(g0.GhiChu)}</div>` : ''}</div>
-    <table><tr><th style="text-align:center">STT</th><th>Mã cây</th><th>Vải</th><th>Vị trí</th><th class="n">Số mét ${cat ? 'cắt' : 'xuất'}</th><th class="n">Cây còn lại</th><th style="width:30px;text-align:center">✓</th></tr>
-    ${rs.map((g, i) => `<tr><td style="text-align:center">${i + 1}</td><td>${esc(g.MaCay)}</td><td>${esc(g.MaVai)} ${esc(tenVai(g.MaVai))}</td><td><b>${esc(vtCay(g.MaCay))}</b></td><td class="n">${fm(g.SoMet)}</td><td class="n">${fm(g.MetSau)}</td><td></td></tr>`).join('')}
-    <tr><td colspan="4" style="text-align:right"><b>Tổng cộng (${rs.length} cây)</b></td><td class="n"><b>${fm(tong)} m</b></td><td></td><td></td></tr></table>
+    <table><tr><th style="text-align:center">STT</th><th>Mã cây</th><th>Vải</th><th>Vị trí</th><th class="n">Số mét ${cat ? 'cắt' : 'xuất'}</th><th class="n">Cây còn lại</th>${cat ? '' : '<th class="n" style="min-width:62px">Số dư (m)</th>'}<th style="width:30px;text-align:center">✓</th></tr>
+    ${rs.map((g, i) => `<tr><td style="text-align:center">${i + 1}</td><td>${esc(g.MaCay)}</td><td>${esc(g.MaVai)} ${esc(tenVai(g.MaVai))}</td><td><b>${esc(vtG(g))}</b></td><td class="n">${fm(g.SoMet)}</td><td class="n">${fm(g.MetSau)}</td>${cat ? '' : `<td class="n"><b>${du[g.MaCay] ? fm(du[g.MaCay]) : ''}</b></td>`}<td></td></tr>`).join('')}
+    <tr><td colspan="4" style="text-align:right"><b>Tổng cộng (${rs.length} cây)</b></td><td class="n"><b>${fm(tong)} m</b></td><td></td>${cat ? '' : `<td class="n"><b>${coDu ? fm(tDu) + ' m' : ''}</b></td>`}<td></td></tr></table>
+    ${cat ? '' : `<div class="info" style="margin-top:6px">${coDu ? `Thực dùng: <b>${fm(tong - tDu)} m</b> (xuất ${fm(tong)} m − dư ${fm(tDu)} m). Số dư đã nhập lại kho thành cây lẻ.` : '<i>Số dư: người nhận ghi số mét còn thừa của từng cây vào cột “Số dư”, trả lại kho để thủ kho nhập vào phần lẻ.</i>'}</div>`}
     <div class="ky"><div><b>Thủ kho xuất</b><br><i>(Ký, ghi rõ họ tên)</i><div class="sp"></div>${esc(g0.NguoiThucHien)}</div>
       <div><b>Người nhận</b><br><i>(Ký, ghi rõ họ tên)</i><div class="sp"></div>${esc(g0.NguoiNhan)}</div></div>
   </div>`;
@@ -838,7 +844,26 @@ function moPhieu(so) {
   const link = appUrl() + '#phieu=' + encodeURIComponent(so);
   modal(`<div style="border:1px solid var(--line);border-radius:10px;padding:12px;overflow:auto;background:#fff">${phieuHtml(so)}</div>
     <label>Link phiếu (gửi qua Zalo để mở và in ở máy khác)</label><input id="pLink" readonly value="${esc(link)}" onclick="this.select()">
-    <div style="display:flex;gap:8px;margin-top:10px"><button class="btn ghost" style="flex:1" onclick="copyLink()">🔗 Copy link</button><button class="btn" style="flex:1" data-p="${esc(so)}" onclick="inPhieu(this.dataset.p)">🖨 In phiếu</button></div>`);
+    <div style="display:flex;gap:8px;margin-top:10px"><button class="btn ghost" style="flex:1" onclick="copyLink()">🔗 Copy link</button><button class="btn" style="flex:1" data-p="${esc(so)}" onclick="inPhieu(this.dataset.p)">🖨 In phiếu</button></div>
+    ${phieuRows(so)[0].Loai === 'XUAT' ? `<button class="btn ghost full" style="margin-top:8px" data-p="${esc(so)}" onclick="moDu(this.dataset.p)">↩️ Nhập số dư vào kho (cây lẻ)</button>` : ''}`);
+}
+function moDu(so) {
+  const rs = phieuRows(so).filter(g => g.Loai === 'XUAT'), du = duPhieu(so);
+  modal(`<h3>↩️ Nhập số dư · ${esc(so)}</h3><div class="sub">Ghi số mét còn thừa của từng cây (theo cột Số dư trên phiếu). Cây đó sẽ quay lại tồn kho thành <b>cây lẻ</b>. Cây không dư thì để trống.</div>
+    <table><tr><th>Mã cây</th><th class="n">Đã xuất</th><th class="n">Số dư (m)</th></tr>${rs.map(g => { const con = r2(+g.SoMet - (du[g.MaCay] || 0)); return `<tr><td>${esc(g.MaCay)}<div class="sub">${esc(g.MaVai)}${du[g.MaCay] ? ' · đã nhập dư ' + fm(du[g.MaCay]) + ' m' : ''}</div></td><td class="n">${fm(g.SoMet)}</td><td class="n"><input class="duIn" data-c="${esc(g.MaCay)}" data-max="${con}" type="text" inputmode="decimal" style="width:80px;margin:0;text-align:right" ${con > 0 ? '' : 'disabled'} placeholder="${con > 0 ? '0' : 'đủ'}"></td></tr>`; }).join('')}</table>
+    <label>Để hàng lẻ ở vị trí</label><input id="duVt" value="Hàng lẻ">
+    <label>Ghi chú</label><input id="duGc" placeholder="Không bắt buộc">`, 'Lưu số dư', () => luuDu(so));
+}
+async function luuDu(so) {
+  const items = [], bad = [];
+  document.querySelectorAll('.duIn').forEach(i => { const v = String(i.value).trim(); if (!v) return; const m = r2(parseFloat(v.replace(',', '.'))); if (!(m > 0) || m > +i.dataset.max + 0.001) bad.push(i.dataset.c); else items.push({ maCay: i.dataset.c, soMet: m }); });
+  if (bad.length) return toast('Số dư không hợp lệ (phải > 0 và không quá số đã xuất): ' + bad.join(', '), true);
+  if (!items.length) return toast('Chưa nhập số dư cây nào', true);
+  await run(async () => {
+    await api('traDu', { soPhieu: so, items, viTri: $('#duVt').value.trim(), ghiChu: $('#duGc').value.trim() });
+    toast('Đã nhập lại ' + items.length + ' cây lẻ · ' + fm(items.reduce((a, b) => a + b.soMet, 0)) + ' m');
+    moPhieu(so); if (typeof render === 'function') { try { render(); } catch (e) {} }
+  });
 }
 async function copyLink() {
   const i = $('#pLink');
@@ -970,7 +995,7 @@ function demoApi(action, req) {
       req.items.forEach(it => { const c = findCay(it.maCay); if (it.soMet > r2(c.MetCon) + 0.001) throw new Error('Cây ' + c.MaCay + ' chỉ còn ' + c.MetCon + ' m'); });
       let tong = 0; const so = (req.loai === 'CATLE' ? 'CL-' : 'PX-') + today().slice(2).replace(/-/g, '') + '-' + String(new Set(DB.gd.filter(g => g.SoPhieu).map(g => g.SoPhieu)).size + 1).padStart(3, '0');
       req.items.forEach(it => { const c = findCay(it.maCay); const t = r2(c.MetCon); let s = r2(t - it.soMet); if (s < 0.05) s = 0; c.MetCon = s; c.TrangThai = s ? 'Còn' : 'Hết'; tong += it.soMet;
-        log({ Loai:(req.loai === 'CATLE' || req.loai === 'LOI') ? req.loai : 'XUAT', MaCay:c.MaCay, MaVai:c.MaVai, SoMet:r2(it.soMet), MetTruoc:t, MetSau:s, MaDon:req.maDon, NguoiNhan:req.nguoiNhan, GhiChu:req.ghiChu, SoPhieu:so }); });
+        log({ Loai:(req.loai === 'CATLE' || req.loai === 'LOI') ? req.loai : 'XUAT', MaCay:c.MaCay, MaVai:c.MaVai, SoMet:r2(it.soMet), MetTruoc:t, MetSau:s, MaDon:req.maDon, NguoiNhan:req.nguoiNhan, GhiChu:req.ghiChu, SoPhieu:so, ViTri:c.ViTri }); });
       out = { tong: r2(tong), soCay: req.items.length, soPhieu: so }; break;
     }
     case 'kiemKe': {
@@ -992,6 +1017,13 @@ function demoApi(action, req) {
       const i = DB.maVai.findIndex(v => v.MaVai === req.MaVai); if (i >= 0) DB.maVai[i] = row; else DB.maVai.push(row); break;
     }
     case 'vtGhi': { const t = {}; vtTon().forEach(x => t[x.MaVT] = x.Ton); req.items.forEach(it => { const truoc = t[it.maVT] || 0, q = r2(it.soLuong); const d = req.loai === 'NHAP' ? q : req.loai === 'DUNG' ? -q : req.loai === 'LOI' ? 0 : r2(q - truoc); t[it.maVT] = r2(truoc + d); DB.vgd.push({ ID:id(), ThoiGian:now(), Ngay:req.ngay, Loai:req.loai, MaVT:it.maVT, SoLuong:req.loai === 'LOI' ? q : d, TonTruoc:truoc, TonSau:t[it.maVT], NhaCungCap:req.ncc || '', NguoiThucHien:user.ten, GhiChu:req.ghiChu || '' }); }); break; }
+    case 'traDu': {
+      const xs = DB.gd.filter(g => g.SoPhieu === req.soPhieu && g.Loai === 'XUAT'), da = {}; DB.gd.forEach(g => { if (g.SoPhieu === req.soPhieu && g.Loai === 'TRADU') da[g.MaCay] = r2((da[g.MaCay] || 0) + g.SoMet); });
+      if (!xs.length) throw new Error('Không tìm thấy phiếu xuất ' + req.soPhieu);
+      req.items.forEach(it => { const g = xs.find(x => x.MaCay === it.maCay); if (!g) throw new Error('Cây không có trong phiếu'); if (it.soMet > r2(g.SoMet - (da[g.MaCay] || 0)) + 0.001) throw new Error('Số dư cây ' + g.MaCay + ' vượt số đã xuất'); });
+      req.items.forEach(it => { const c = findCay(it.maCay), g = xs.find(x => x.MaCay === it.maCay), t = r2(c.MetCon); c.MetCon = r2(t + it.soMet); c.TrangThai = 'Còn'; c.ViTri = req.viTri || 'Hàng lẻ';
+        log({ Loai:'TRADU', MaCay:c.MaCay, MaVai:c.MaVai, SoMet:r2(it.soMet), MetTruoc:t, MetSau:c.MetCon, MaDon:g.MaDon, NguoiNhan:g.NguoiNhan, GhiChu:['Số dư từ ' + req.soPhieu, req.ghiChu].filter(Boolean).join(' · '), SoPhieu:req.soPhieu }); }); break;
+    }
     case 'ghiLoi': { log({ Loai:'LOI', MaCay:'', MaVai:req.maVai, SoMet:r2(req.soMet), MetTruoc:'', MetSau:'', MaDon:req.maDon, NguoiNhan:req.congDoan, GhiChu:req.ghiChu, SoPhieu:req.soPhieu }); break; }
     case 'vtLuu': { ql(); const row = { MaVT:req.MaVT, Nhom:req.Nhom, TenVT:req.TenVT, Loai:req.Loai, DonVi:req.DonVi, TonToiThieu:+req.TonToiThieu || 0 }; const i = DB.vt.findIndex(x => x.MaVT === req.MaVT); if (i >= 0) DB.vt[i] = row; else DB.vt.push(row); break; }
     case 'luuHinh': { const v = DB.maVai.find(x => x.MaVai === req.maVai); if (!v) throw new Error('Mã vải không tồn tại'); v.HinhAnh = ''; v.HinhDemo = 1; break; }
