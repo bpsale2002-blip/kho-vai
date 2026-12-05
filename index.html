@@ -463,23 +463,29 @@ function xuat() {
 }
 
 /* ---------- CẮT LẺ ---------- */
-const MUC = ['Bán lẻ', 'Cắt mẫu', 'In thử', 'Vải lỗi / hư', 'Khác'];
+const MUC = ['Thiết kế cắt test màu', 'Cắt gửi mẫu khách', 'Cắt ép mẫu'];
 function diCat(ma) {
   const c = S.data.cay.find(x => String(x.MaCay) === ma);
   if (!c) return;
-  S.c = { maVai: String(c.MaVai), maCay: String(c.MaCay), q: '', muc: (S.c && S.c.muc) || 'Bán lẻ' };
+  S.c = { maVai: String(c.MaVai), maCay: String(c.MaCay), q: '', muc: (S.c && MUC.includes(S.c.muc) && S.c.muc) || MUC[0] };
   go('cat');
 }
 function viewCat() {
-  if (!S.c) S.c = { maVai: S.selVai || String((S.data.maVai[0] || {}).MaVai || ''), maCay: '', q: '', muc: 'Bán lẻ' };
+  if (!S.c) S.c = { maVai: S.selVai || String((S.data.maVai[0] || {}).MaVai || ''), maCay: '', q: '', muc: MUC[0] };
   $('#main').innerHTML = `<div class="card"><h3>✂️ Cắt lẻ từ cây vải</h3>
-    <div class="sub">Cắt vài mét bán lẻ, cắt mẫu, in thử hoặc bỏ phần vải lỗi. Phần còn lại vẫn nằm trong kho dưới dạng cây lẻ.</div>
+    <div class="sub">Cắt một phần cây để test màu, gửi mẫu khách hoặc ép mẫu. Phần còn lại vẫn nằm trong kho dưới dạng cây lẻ.</div>
     <label>Mã vải</label><select onchange="S.c.maVai=this.value;S.c.maCay='';cList()">${vaiOptions(S.c.maVai, true)}</select>
     <label>Chọn cây (cây lẻ và cây ít mét xếp trước)</label>
     <input placeholder="🔍 Tìm mã cây, vị trí…" value="${esc(S.c.q)}" oninput="S.c.q=this.value;cList()">
     <div id="cList" style="max-height:320px;overflow:auto;margin-top:6px"></div>
-    <div id="cForm"></div></div>`;
-  cList();
+    <div id="cForm"></div></div>
+    <div class="card"><h3>📊 Cắt lẻ tháng này</h3><div id="cTk"></div></div>`;
+  cList(); cTk();
+}
+function cTk() {
+  const [tu, den] = thangNay(), o = {};
+  S.data.giaoDich.filter(g => g.Loai === 'CATLE' && String(g.ThoiGian).slice(0, 10) >= tu && String(g.ThoiGian).slice(0, 10) <= den).forEach(g => { const k = loaiLoi(g.GhiChu); o[k] = (o[k] || 0) + +g.SoMet; });
+  $('#cTk').innerHTML = Object.keys(o).length ? bars(o, 'm') : '<div class="empty">Tháng này chưa cắt lẻ.</div>';
 }
 function cCays() {
   return cayCon().filter(c => String(c.MaVai) === S.c.maVai)
