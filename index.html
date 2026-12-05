@@ -90,6 +90,12 @@ td.n,th.n{text-align:right}
 #load.on{display:flex}
 #load i{width:38px;height:38px;border:4px solid var(--light);border-top-color:var(--blue);border-radius:50%;animation:sp 0.8s linear infinite}
 @keyframes sp{to{transform:rotate(360deg)}}
+.vtg{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.vtc{border:1px solid var(--line);border-radius:12px;padding:10px;background:#fff}
+.vtc.am{border-color:var(--red);background:#fff5f5}.vtc.thap{border-color:var(--orange);background:#fffaf3}
+.vtc .dot{width:28px;height:28px;border-radius:50%;margin-bottom:6px;box-shadow:0 1px 3px rgba(0,0,0,.25)}
+.vtn{font-weight:700;font-size:14px}.vtt{font-size:22px;font-weight:800;color:var(--blue);margin-top:4px}.vtt small{font-size:13px;color:var(--muted);font-weight:600}
+.vtb{display:flex;flex-wrap:wrap;gap:4px;margin-top:8px}.vtb .mini{margin:0}
 @media(min-width:700px){.sticky{bottom:80px}}
 #print{display:none}
 .tem{display:flex;gap:2.5mm;align-items:center;overflow:hidden;color:#000;font-family:Arial,sans-serif;page-break-inside:avoid;break-inside:avoid}
@@ -190,7 +196,7 @@ function logout() { S.user = null; S.pin = ''; try { localStorage.removeItem('kh
 
 /* ---------- khung chính ---------- */
 const TABS = [
-  { k:'ton', i:'📦', t:'Tồn kho' }, { k:'nhap', i:'📥', t:'Nhập' }, { k:'xuat', i:'📤', t:'Xuất' }, { k:'cat', i:'✂️', t:'Cắt lẻ' },
+  { k:'ton', i:'📦', t:'Tồn kho' }, { k:'nhap', i:'📥', t:'Nhập' }, { k:'xuat', i:'📤', t:'Xuất' }, { k:'cat', i:'✂️', t:'Cắt lẻ' }, { k:'vt', i:'🎨', t:'Mực·Giấy' },
   { k:'ls', i:'🕘', t:'Lịch sử' }, { k:'ma', i:'⚙️', t:'Mã vải', ql:true }
 ];
 function go(k) { S.tab = k; render(); window.scrollTo(0, 0); }
@@ -200,7 +206,7 @@ function render() {
   $('#out').style.display = '';
   $('#nav').style.display = 'flex';
   $('#nav').innerHTML = TABS.filter(t => !t.ql || isQL()).map(t => `<button class="${S.tab === t.k ? 'on' : ''}" onclick="go('${t.k}')"><span class="i">${t.i}</span>${t.t}</button>`).join('');
-  ({ ton:viewTon, nhap:viewNhap, xuat:viewXuat, cat:viewCat, ls:viewLs, ma:viewMa })[S.tab]();
+  ({ ton:viewTon, nhap:viewNhap, xuat:viewXuat, cat:viewCat, vt:viewVt, ls:viewLs, ma:viewMa })[S.tab]();
 }
 
 /* ---------- dữ liệu dùng chung ---------- */
@@ -499,6 +505,100 @@ async function catLe() {
   });
 }
 
+/* ---------- MỰC IN & GIẤY ---------- */
+const NHOM_VT = ['MỰC IN', 'GIẤY IN', 'GIẤY LÓT'];
+const LOAI_VT = { DAUKY: 'Tồn đầu kỳ', NHAP: 'Nhập', DUNG: 'Dùng', KIEMKE: 'Kiểm kê' };
+const mauMuc = t => { t = String(t).toUpperCase(); return /ĐEN/.test(t) ? '#212121' : /ĐỎ/.test(t) ? '#e53935' : /XANH/.test(t) ? '#1e88e5' : /VÀNG/.test(t) ? '#fdd835' : '#90a4ae'; };
+const vtGet = ma => (S.data.vatTu || []).find(x => String(x.MaVT) === String(ma));
+function viewVt() {
+  S.vt = S.vt || { tab: 'ton', tu: '', den: '', nhom: '' };
+  const v = S.vt;
+  let h = `<div class="chips" style="margin-bottom:12px"><button class="${v.tab === 'ton' ? 'on' : ''}" onclick="S.vt.tab='ton';viewVt()">📦 Tồn mực & giấy</button><button class="${v.tab === 'ls' ? 'on' : ''}" onclick="S.vt.tab='ls';viewVt()">🕘 Lịch sử</button></div>`;
+  if (v.tab === 'ton') {
+    NHOM_VT.forEach(n => {
+      const items = (S.data.vatTu || []).filter(x => x.Nhom === n);
+      h += `<div class="card"><h3 style="display:flex;justify-content:space-between;align-items:center;gap:8px"><span>${n === 'MỰC IN' ? '🎨' : '📜'} ${esc(n)}</span>${items.length ? `<button class="mini" style="margin:0" data-n="${esc(n)}" onclick="moVtNhieu(this.dataset.n)">📝 Ghi dùng trong ngày</button>` : ''}</h3>
+        ${items.length ? `<div class="vtg">${items.map(vtCard).join('')}</div>` : '<div class="empty">Chưa có vật tư nào.</div>'}</div>`;
+    });
+    if (isQL()) h += vtForm();
+    $('#main').innerHTML = h;
+  } else {
+    if (!v.tu) { const d = new Date(); v.tu = ymd(new Date(d.getFullYear(), d.getMonth(), 1)); v.den = today(); }
+    h += `<div class="card"><div class="two"><div><label>Từ ngày</label><input type="date" value="${v.tu}" onchange="S.vt.tu=this.value;vtLsOut()"></div><div><label>Đến ngày</label><input type="date" value="${v.den}" onchange="S.vt.den=this.value;vtLsOut()"></div></div>
+      <label>Nhóm</label><select onchange="S.vt.nhom=this.value;vtLsOut()"><option value="">Tất cả</option>${NHOM_VT.map(n => `<option ${v.nhom === n ? 'selected' : ''}>${n}</option>`).join('')}</select></div><div id="vtOut"></div>`;
+    $('#main').innerHTML = h;
+    vtLsOut();
+  }
+}
+function vtCard(x) {
+  const ton = +x.Ton || 0, min = +x.TonToiThieu || 0;
+  const am = ton < 0, thap = !am && min > 0 && ton < min;
+  return `<div class="vtc ${am ? 'am' : thap ? 'thap' : ''}">
+    ${x.Nhom === 'MỰC IN' ? `<div class="dot" style="background:${mauMuc(x.TenVT)}"></div>` : ''}
+    <div class="vtn">${esc(x.TenVT)}${x.Loai ? ' · ' + esc(x.Loai) : ''}</div><div class="sub">Mã ${esc(x.MaVT)}</div>
+    <div class="vtt">${fm(ton)} <small>${esc(x.DonVi)}</small></div>
+    ${am ? '<div class="sub" style="color:var(--red)">⚠ Tồn âm, cần kiểm kê</div>' : thap ? '<div class="sub" style="color:var(--orange)">⚠ Sắp hết (dưới ' + fm(min) + ')</div>' : ''}
+    <div class="vtb"><button class="mini" data-m="${esc(x.MaVT)}" onclick="moVt(this.dataset.m,'NHAP')">+ Nhập</button><button class="mini" data-m="${esc(x.MaVT)}" onclick="moVt(this.dataset.m,'DUNG')">− Dùng</button><button class="mini" data-m="${esc(x.MaVT)}" onclick="moVt(this.dataset.m,'KIEMKE')">Kiểm kê</button>${isQL() ? `<button class="mini" data-m="${esc(x.MaVT)}" onclick="suaVt(this.dataset.m)">Sửa</button>` : ''}</div></div>`;
+}
+function moVt(ma, loai) {
+  const x = vtGet(ma);
+  const tt = { NHAP: '+ Nhập', DUNG: '− Ghi dùng', KIEMKE: 'Kiểm kê' }[loai];
+  modal(`<h3 style="margin:0 0 4px;color:var(--blue)">${tt}: ${esc(x.TenVT)}${x.Loai ? ' · ' + esc(x.Loai) : ''}</h3>
+    <div class="sub">Tồn hiện tại: <b>${fm(x.Ton)} ${esc(x.DonVi)}</b></div>
+    <label>${loai === 'KIEMKE' ? 'Số lượng thực tế đếm được' : 'Số lượng'} (${esc(x.DonVi)})</label><input id="vSl" type="number" step="0.01" min="0" inputmode="decimal">
+    <label>Ngày</label><input id="vNgay" type="date" value="${today()}">
+    ${loai === 'NHAP' ? '<label>Nhà cung cấp</label><input id="vNcc" placeholder="VD: CTY NGÂN LONG">' : ''}
+    <label>Ghi chú</label><input id="vGc" placeholder="Không bắt buộc">`, 'Lưu', () => run(async () => {
+      const sl = $('#vSl').value;
+      if (sl === '' || (loai !== 'KIEMKE' && !(+sl > 0))) return toast('Nhập số lượng', true);
+      await api('vtGhi', { loai, ngay: $('#vNgay').value, ncc: loai === 'NHAP' ? $('#vNcc').value.trim() : '', ghiChu: $('#vGc').value.trim(), items: [{ maVT: ma, soLuong: +sl }] });
+      closeModal(); toast('Đã lưu'); viewVt();
+    }));
+}
+function moVtNhieu(n) {
+  const items = (S.data.vatTu || []).filter(x => x.Nhom === n);
+  modal(`<h3 style="margin:0 0 4px;color:var(--blue)">📝 ${esc(n)} đã dùng</h3>
+    <div class="sub">Chỉ điền dòng nào có dùng, để trống là bỏ qua.</div>
+    <label>Ngày</label><input id="vNgay" type="date" value="${today()}">
+    ${items.map(x => `<div class="xrow">${n === 'MỰC IN' ? `<span style="width:20px;height:20px;border-radius:50%;flex:none;background:${mauMuc(x.TenVT)}"></span>` : ''}<div class="l"><b>${esc(x.TenVT)}</b>${x.Loai ? ' · ' + esc(x.Loai) : ''}<div class="sub">tồn ${fm(x.Ton)} ${esc(x.DonVi)}</div></div><input type="number" step="0.01" min="0" inputmode="decimal" placeholder="${esc(x.DonVi)}" class="vN" data-m="${esc(x.MaVT)}"></div>`).join('')}
+    <label>Ghi chú</label><input id="vGc" placeholder="Không bắt buộc">`, 'Lưu tất cả', () => run(async () => {
+      const its = [...document.querySelectorAll('.vN')].filter(i => +i.value > 0).map(i => ({ maVT: i.dataset.m, soLuong: +i.value }));
+      if (!its.length) return toast('Chưa nhập số lượng nào', true);
+      await api('vtGhi', { loai: 'DUNG', ngay: $('#vNgay').value, ghiChu: $('#vGc').value.trim(), items: its });
+      closeModal(); toast('Đã ghi ' + its.length + ' dòng'); viewVt();
+    }));
+}
+function vtForm() {
+  const e = S.editVt || {};
+  return `<div class="card"><h3>${S.editVt ? '✏️ Sửa vật tư ' + esc(e.MaVT) : '➕ Thêm mực / giấy'}</h3>
+    <div class="two"><div><label>Mã</label><input id="tMa" value="${esc(e.MaVT)}" ${S.editVt ? 'readonly' : ''} placeholder="VD: 1M62-35"></div>
+    <div><label>Nhóm</label><select id="tNhom">${NHOM_VT.map(n => `<option ${e.Nhom === n ? 'selected' : ''}>${n}</option>`).join('')}</select></div></div>
+    <div class="two"><div><label>Tên</label><input id="tTen" value="${esc(e.TenVT)}" placeholder="VD: GIẤY IN"></div>
+    <div><label>Loại / khổ / định lượng</label><input id="tLoai" value="${esc(e.Loai)}" placeholder="VD: 1M62 35G"></div></div>
+    <div class="two"><div><label>Đơn vị</label><input id="tDv" value="${esc(e.DonVi)}" placeholder="MÉT / KG / LÍT"></div>
+    <div><label>Tồn tối thiểu</label><input id="tMin" type="number" inputmode="decimal" value="${esc(e.TonToiThieu)}" placeholder="Báo khi thấp hơn"></div></div>
+    <button class="btn full" onclick="luuVt()">Lưu</button>${S.editVt ? '<button class="btn ghost full" onclick="S.editVt=null;viewVt()">Hủy sửa</button>' : ''}</div>`;
+}
+function suaVt(ma) { S.editVt = { ...vtGet(ma) }; viewVt(); setTimeout(() => { const el = document.getElementById('tTen'); if (el) el.scrollIntoView({ block: 'center' }); }, 50); }
+async function luuVt() {
+  await run(async () => {
+    await api('vtLuu', { MaVT: $('#tMa').value.trim(), Nhom: $('#tNhom').value, TenVT: $('#tTen').value.trim(), Loai: $('#tLoai').value.trim(), DonVi: $('#tDv').value.trim(), TonToiThieu: $('#tMin').value });
+    toast('Đã lưu'); S.editVt = null; viewVt();
+  });
+}
+function vtLsOut() {
+  const v = S.vt, nhomOf = ma => (vtGet(ma) || {}).Nhom;
+  const list = (S.data.vtGD || []).filter(g => { const d = String(g.Ngay).slice(0, 10); return (!v.tu || d >= v.tu) && (!v.den || d <= v.den) && (!v.nhom || nhomOf(g.MaVT) === v.nhom); });
+  const bc = {};
+  list.forEach(g => { const k = String(g.MaVT); bc[k] = bc[k] || { n: 0, d: 0 }; if (g.Loai === 'NHAP') bc[k].n += +g.SoLuong; else if (g.Loai === 'DUNG') bc[k].d -= +g.SoLuong; });
+  const ks = Object.keys(bc);
+  let h = ks.length ? `<div class="card"><h3>Tổng hợp trong khoảng đã chọn</h3><table><tr><th>Vật tư</th><th class="n">Nhập</th><th class="n">Dùng</th></tr>${ks.map(k => { const x = vtGet(k) || {}; return `<tr><td><b>${esc(x.TenVT || k)}</b> <span class="sub">${esc(x.Loai || '')}</span></td><td class="n">${fm(bc[k].n)}</td><td class="n">${fm(bc[k].d)} <span class="sub">${esc(x.DonVi || '')}</span></td></tr>`; }).join('')}</table></div>` : '';
+  h += `<div class="card">${list.length ? list.slice(0, 400).map(g => { const x = vtGet(g.MaVT) || {}, q = +g.SoLuong; return `<div class="row"><div class="l"><span class="tag t-${g.Loai === 'DUNG' ? 'XUAT' : g.Loai === 'NHAP' ? 'NHAP' : 'KIEMKE'}">${LOAI_VT[g.Loai] || esc(g.Loai)}</span> <b>${esc(x.TenVT || g.MaVT)}</b> <span class="sub">${esc(x.Loai || '')}</span>
+      <div class="sub">${dmy(g.Ngay)} · ${esc(g.NguoiThucHien)}${g.NhaCungCap ? ' · ' + esc(g.NhaCungCap) : ''}</div>${g.GhiChu ? `<div class="sub">${esc(g.GhiChu)}</div>` : ''}</div>
+      <div class="r"><b style="color:${q >= 0 ? 'var(--green)' : 'var(--blue)'}">${q > 0 ? '+' : ''}${fm(q)}</b> <span class="sub">${esc(x.DonVi || '')}</span><div class="sub">${fm(g.TonTruoc)} → ${fm(g.TonSau)}</div></div></div>`; }).join('') : '<div class="empty">Chưa có phiếu nào trong khoảng này.</div>'}</div>`;
+  $('#vtOut').innerHTML = h;
+}
+
 /* ---------- LỊCH SỬ ---------- */
 function viewLs() {
   if (!S.ls) { const d = new Date(); S.ls = { tu: ymd(new Date(d.getFullYear(), d.getMonth(), 1)), den: today(), loai:'', vai:'', q:'' }; }
@@ -641,7 +741,10 @@ function demoApi(action, req) {
   const u = DB.nv.find(n => n.PIN === String(req.pin || '').trim());
   if (!u) throw new Error('Sai mã PIN (bản thử: 1234 hoặc 5678)');
   const user = { ten:u.Ten, vaiTro:u.VaiTro };
-  const all = () => ({ maVai:DB.maVai, cay:DB.cay, giaoDich:DB.gd.slice(-1500).reverse() });
+  DB.vt = DB.vt || [{ MaVT:'M', Nhom:'MỰC IN', TenVT:'MỰC ĐEN', Loai:'', DonVi:'LÍT', TonToiThieu:100 }, { MaVT:'R', Nhom:'MỰC IN', TenVT:'MỰC ĐỎ', Loai:'', DonVi:'LÍT', TonToiThieu:100 }, { MaVT:'B', Nhom:'MỰC IN', TenVT:'MỰC XANH', Loai:'', DonVi:'LÍT', TonToiThieu:100 }, { MaVT:'Y', Nhom:'MỰC IN', TenVT:'MỰC VÀNG', Loai:'', DonVi:'LÍT', TonToiThieu:100 }, { MaVT:'1M62-35', Nhom:'GIẤY IN', TenVT:'GIẤY IN', Loai:'1M62 35G', DonVi:'MÉT', TonToiThieu:0 }, { MaVT:'1M62-32', Nhom:'GIẤY LÓT', TenVT:'GIẤY LÓT', Loai:'1M62 32G', DonVi:'KG', TonToiThieu:0 }];
+  DB.vgd = DB.vgd || [['M',460],['R',-355],['B',85],['Y',85],['1M62-35',169518],['1M62-32',2521]].map(([m,q]) => ({ ID:'d'+m, ThoiGian:today()+' 08:00', Ngay:today(), Loai:'DAUKY', MaVT:m, SoLuong:q, TonTruoc:0, TonSau:q, NhaCungCap:'', NguoiThucHien:'Quản lý', GhiChu:'Tồn đầu kỳ' }));
+  const vtTon = () => { const t = {}; DB.vgd.forEach(g => t[g.MaVT] = r2((t[g.MaVT] || 0) + g.SoLuong)); return DB.vt.map(x => ({ ...x, Ton: t[x.MaVT] || 0 })); };
+  const all = () => ({ maVai:DB.maVai, cay:DB.cay, giaoDich:DB.gd.slice(-1500).reverse(), vatTu:vtTon(), vtGD:DB.vgd.slice(-1500).reverse() });
   const now = () => { const x = new Date(); return today() + ' ' + p2(x.getHours()) + ':' + p2(x.getMinutes()); };
   const id = () => Math.random().toString(36).slice(2, 10);
   const log = o => DB.gd.push({ ID:id(), ThoiGian:now(), MaDon:'', NguoiNhan:'', GhiChu:'', NguoiThucHien:user.ten, ...o });
@@ -687,6 +790,8 @@ function demoApi(action, req) {
       const row = { MaVai:req.MaVai, TenVai:req.TenVai, KhoVai:req.KhoVai, TonToiThieu:+req.TonToiThieu || 0, GhiChu:req.GhiChu };
       const i = DB.maVai.findIndex(v => v.MaVai === req.MaVai); if (i >= 0) DB.maVai[i] = row; else DB.maVai.push(row); break;
     }
+    case 'vtGhi': { const t = {}; vtTon().forEach(x => t[x.MaVT] = x.Ton); req.items.forEach(it => { const truoc = t[it.maVT] || 0, q = r2(it.soLuong); const d = req.loai === 'NHAP' ? q : req.loai === 'DUNG' ? -q : r2(q - truoc); t[it.maVT] = r2(truoc + d); DB.vgd.push({ ID:id(), ThoiGian:now(), Ngay:req.ngay, Loai:req.loai, MaVT:it.maVT, SoLuong:d, TonTruoc:truoc, TonSau:t[it.maVT], NhaCungCap:req.ncc || '', NguoiThucHien:user.ten, GhiChu:req.ghiChu || '' }); }); break; }
+    case 'vtLuu': { ql(); const row = { MaVT:req.MaVT, Nhom:req.Nhom, TenVT:req.TenVT, Loai:req.Loai, DonVi:req.DonVi, TonToiThieu:+req.TonToiThieu || 0 }; const i = DB.vt.findIndex(x => x.MaVT === req.MaVT); if (i >= 0) DB.vt[i] = row; else DB.vt.push(row); break; }
     case 'luuHinh': { const v = DB.maVai.find(x => x.MaVai === req.maVai); if (!v) throw new Error('Mã vải không tồn tại'); v.HinhAnh = ''; v.HinhDemo = 1; break; }
     default: throw new Error('Thao tác không hợp lệ');
   }
