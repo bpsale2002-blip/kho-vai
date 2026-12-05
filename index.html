@@ -363,13 +363,16 @@ function parseMet(txt) {
   return { ok, bad };
 }
 function viewNhap() {
+  S.lopTay = 0;
   $('#main').innerHTML = `<div class="card"><h3>📥 Nhập vải trắng vào kho</h3>
     <label>Mã vải</label><select id="nVai">${vaiOptions(S.selVai || String((S.data.maVai[0] || {}).MaVai || ''))}</select>
     <div class="two"><div><label>Ngày nhập</label><input id="nNgay" type="date" value="${today()}"></div>
     <div><label>Số lô</label><input id="nLo" placeholder="VD: L1205"></div></div>
     <label>Nhà cung cấp</label><input id="nNcc" list="nccList" placeholder="Tên NCC">
-    <div class="two"><div><label>Chồng số</label><input id="nVt" placeholder="VD: A1" oninput="pvNhap()"></div>
-    <div><label>Bắt đầu từ lớp</label><input id="nLop" type="number" inputmode="numeric" value="1" min="1" oninput="pvNhap()"></div></div>
+    <div class="two"><div><label>Chồng số</label><input id="nVt" placeholder="VD: A1" list="chongList" oninput="tuLop()"></div>
+    <div><label>Bắt đầu từ lớp</label><input id="nLop" type="number" inputmode="numeric" value="1" min="1" oninput="S.lopTay=1;pvNhap()"></div></div>
+    <datalist id="chongList">${[...new Set(cayCon().map(c => (String(c.ViTri).match(/^Chồng (.+?) · Lớp \d+$/) || [])[1]).filter(Boolean))].map(n => `<option value="${esc(n)}">`).join('')}</datalist>
+    <div class="sub" id="nChong"></div>
     <datalist id="nccList">${[...new Set(S.data.cay.map(c => c.NhaCungCap).filter(Boolean))].map(n => `<option value="${esc(n)}">`).join('')}</datalist>
     <label>Số mét từng cây — <b>mỗi dòng là 1 lớp</b></label>
     <textarea id="nMet" inputmode="decimal" style="min-height:150px" placeholder="Mỗi dòng = 1 lớp, mỗi số = 1 cây (cách nhau bằng dấu cách).&#10;VD:&#10;164 165 152 160 158 161 150&#10;163 159 157 160 162 155 158&#10;Viết 100x7 = 7 cây, mỗi cây 100 m" oninput="pvNhap()"></textarea>
@@ -377,9 +380,20 @@ function viewNhap() {
     <label>Ghi chú</label><input id="nGc" placeholder="Không bắt buộc">
     <button class="btn full" onclick="nhap()">Lưu nhập kho</button></div><div id="nKq"></div>`;
 }
+function lopChong(ch) {
+  const k = String(ch).trim().toLowerCase(), m = {};
+  if (k) cayCon().forEach(c => { const x = String(c.ViTri || '').match(/^Chồng (.+?) · Lớp (\d+)$/); if (x && x[1].trim().toLowerCase() === k) { const l = +x[2]; m[l] = (m[l] || 0) + 1; } });
+  return Object.keys(m).map(Number).sort((a, b) => a - b).map(l => ({ l, n: m[l] }));
+}
+function tuLop() {
+  const ch = $('#nVt').value.trim().toUpperCase(), ls = lopChong(ch), next = ls.length ? ls[ls.length - 1].l + 1 : 1;
+  if (!S.lopTay) $('#nLop').value = next;
+  $('#nChong').innerHTML = !ch ? '' : ls.length ? `Chồng ${esc(ch)} đang còn: ${ls.map(x => `Lớp ${x.l} (${x.n} cây)`).join(', ')} → nhập tiếp từ <b>lớp ${next}</b>` : `Chồng ${esc(ch)} đang trống → nhập từ <b>lớp 1</b>`;
+  pvNhap();
+}
 function docLop() {
   const lops = String($('#nMet').value).split('\n').map(l => l.trim()).filter(Boolean).map(parseMet);
-  const start = Math.max(1, parseInt($('#nLop').value, 10) || 1), ch = $('#nVt').value.trim();
+  const start = Math.max(1, parseInt($('#nLop').value, 10) || 1), ch = $('#nVt').value.trim().toUpperCase();
   const ok = [], vts = [], bad = [];
   lops.forEach((x, i) => { bad.push(...x.bad); x.ok.forEach(m => { ok.push(m); vts.push(ch ? 'Chồng ' + ch + ' · Lớp ' + (start + i) : (lops.length > 1 ? 'Lớp ' + (start + i) : '')); }); });
   return { lops, start, ch, ok, vts, bad };
@@ -397,7 +411,7 @@ async function nhap() {
   await run(async () => {
     const r = await api('nhapKho', { maVai, ngay: $('#nNgay').value, soLo: $('#nLo').value.trim(), ncc: $('#nNcc').value.trim(), viTri: '', viTris: vts, ghiChu: $('#nGc').value.trim(), cays: ok });
     toast(`Đã nhập ${r.codes.length} cây · ${fm(r.tong)} m`);
-    $('#nMet').value = ''; $('#nLop').value = start + lops.length; pvNhap();
+    $('#nMet').value = ''; S.lopTay = 0; $('#nLop').value = start + lops.length; pvNhap();
     $('#nKq').innerHTML = `<div class="card"><h3>✅ Đã nhập ${r.codes.length} cây ${esc(maVai)} · ${fm(r.tong)} m</h3>
       <div class="sub" style="margin-bottom:6px">In tem dán đầu cây vải (hoặc ghi tay mã cây):</div>
       <div class="codes">${r.codes.map((c, i) => esc(c) + ' — ' + fm(ok[i]) + ' m' + (vts[i] ? ' · ' + esc(vts[i]) : '')).join('<br>')}</div>
