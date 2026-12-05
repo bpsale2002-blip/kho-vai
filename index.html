@@ -27,10 +27,10 @@ nav button.on{color:var(--blue);font-weight:700}
 .sum span{font-size:12px;color:var(--muted)}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin-bottom:12px}
 .vai{background:#fff;border:2px solid var(--line);border-radius:12px;padding:0;overflow:hidden;cursor:pointer}
-.vai .img{height:96px;background:#eef3fa;display:flex;align-items:center;justify-content:center;color:#9fb2c8;font-size:12px}
+.vai .img{aspect-ratio:1/1;height:auto;background:#eef3fa;display:flex;align-items:center;justify-content:center;color:#9fb2c8;font-size:12px}
 .vai .img img{width:100%;height:100%;object-fit:cover;display:block}
 .vai .bd{padding:9px 11px 11px}
-.thumb{width:46px;height:46px;border-radius:8px;object-fit:cover;cursor:pointer;flex:none;background:#eef3fa}
+.thumb{width:72px;height:72px;border-radius:8px;object-fit:cover;cursor:pointer;flex:none;background:#eef3fa}
 .bigimg{width:100%;max-height:60vh;object-fit:contain;border-radius:10px;background:#eef3fa;min-height:160px;display:block}
 .vai.sel{border-color:var(--blue2);background:var(--light)}
 .vai.low{border-left:6px solid var(--orange)}
@@ -242,7 +242,7 @@ function gridTon() {
     const low = +v.TonToiThieu > 0 && m < +v.TonToiThieu;
     const id = v.HinhAnh;
     return `<div class="vai ${S.selVai === ma ? 'sel' : ''} ${low ? 'low' : ''}" data-v="${esc(ma)}" onclick="selVai(this.dataset.v)">
-      <div class="img">${id ? `<img src="${imgUrl(id, 400)}" alt="" loading="lazy" onerror="this.remove()">` : 'Chưa có ảnh'}</div>
+      <div class="img">${id ? `<img src="${imgUrl(id, 600)}" alt="" loading="lazy" onerror="this.remove()">` : 'Chưa có ảnh'}</div>
       <div class="bd"><div class="ma">${esc(ma)}</div><div class="ten">${esc(v.TenVai)}${v.KhoVai ? ' · khổ ' + esc(v.KhoVai) : ''}</div>
       <div class="met">${fm(m)} <small>m</small></div>
       <div class="sub">${cs.length} cây${cs.filter(isLe).length ? ' (' + cs.filter(isLe).length + ' lẻ)' : ''}${low ? '<br><b>⚠ Dưới mức tối thiểu ' + fm(v.TonToiThieu) + ' m</b>' : ''}</div></div></div>`;
