@@ -133,7 +133,7 @@ td.n,th.n{text-align:right}
 </style>
 </head>
 <body>
-<header><h1>TỒN KHO VIỆT THẮNG<small id="who">Công ty TNHH Việt Thắng</small></h1><button id="out" style="display:none" onclick="logout()">Đăng xuất</button></header>
+<header><h1>TỒN KHO VIỆT THẮNG<small id="who">Công ty TNHH Kỹ thuật số Việt Thắng</small></h1><button id="out" style="display:none" onclick="logout()">Đăng xuất</button></header>
 <div id="modeBar" style="display:none"></div>
 <div id="demoBar" class="demo" style="display:none">Bản dùng thử — dữ liệu mẫu, chưa kết nối Google Sheet. PIN thử: <b>1234</b> (quản lý) / <b>5678</b> (thủ kho)</div>
 <main id="main"></main>
@@ -193,7 +193,7 @@ $('#modal').addEventListener('click', e => { if (e.target.id === 'modal') closeM
 /* ---------- đăng nhập ---------- */
 function renderLogin() {
   $('#nav').style.display = 'none'; $('#out').style.display = 'none'; $('#modeBar').style.display = 'none';
-  $('#who').textContent = 'Công ty TNHH Việt Thắng';
+  $('#who').textContent = 'Công ty TNHH Kỹ thuật số Việt Thắng';
   $('#main').innerHTML = `<div class="login card"><div class="logo">🧵</div><h3>Tồn kho Việt Thắng</h3>
     <label>Nhập mã PIN của bạn</label><input id="pin" type="password" inputmode="numeric" autocomplete="off" onkeydown="if(event.key==='Enter')login()">
     <button class="btn full" onclick="login()">Đăng nhập</button></div>`;
@@ -792,7 +792,7 @@ async function luuMa() {
 }
 
 /* ---------- PHIẾU XUẤT KHO ---------- */
-const CTY = { ten: 'CÔNG TY TNHH VIỆT THẮNG', dc: '304/11 Đường số 8, P. Bình Hưng Hòa, TP.HCM' };
+const CTY = { ten: 'CÔNG TY TNHH KỸ THUẬT SỐ VIỆT THẮNG', dc: '692 Hương Lộ 2, Khu phố 4, Phường Bình Trị Đông, TP.HCM' };
 const phieuRows = so => S.data.giaoDich.filter(g => String(g.SoPhieu) === String(so)).slice().reverse();
 function phieuHtml(so) {
   const rs = phieuRows(so), g0 = rs[0], cat = g0.Loai === 'CATLE';
