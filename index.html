@@ -406,9 +406,9 @@ function viewXuat() {
     <div class="two"><div><label>Mã đơn / phiếu SX</label><input id="xDon" placeholder="VD: DH1201"></div>
     <div><label>Người nhận</label><input id="xNhan" placeholder="VD: Tổ in"></div></div>
     <label>Ghi chú</label><input id="xGc" placeholder="Không bắt buộc">
-    <label>Cần xuất bao nhiêu mét? (tự chọn cây)</label>
+    <label>Cần khoảng bao nhiêu mét? (tự chọn nguyên cây)</label>
     <div style="display:flex;gap:8px"><input id="xCan" type="number" inputmode="decimal" placeholder="VD: 350"><button class="btn ghost" style="white-space:nowrap" onclick="xFifo()">Tự chọn</button></div>
-    <div class="sub" style="margin-top:4px">Ưu tiên dùng hết cây lẻ trước, rồi đến cây nhập trước.</div>
+    <div class="sub" style="margin-top:4px">Xuất <b>nguyên cây</b> theo số mét từng cây, chạm vào cây để chọn. Cây đã xuất sẽ không hiện lại. Muốn lấy một phần cây thì dùng <b>Cắt lẻ</b>.</div>
     <div id="xList" style="margin-top:8px"></div>
     <div class="sticky"><div id="xSum" class="sub"></div><button class="btn" onclick="xuat()">Xuất kho</button></div></div>`;
   xList();
@@ -420,11 +420,12 @@ function xCays() {
 function xList() {
   const list = xCays();
   $('#xList').innerHTML = list.length ? list.map(c => {
-    const s = S.x.sel[c.MaCay];
-    return `<div class="xrow"><input type="checkbox" ${s != null ? 'checked' : ''} data-c="${esc(c.MaCay)}" onchange="xTick(this.dataset.c,this.checked)">
-      <div class="l"><b>${esc(c.MaCay)}</b> ${isLe(c) ? '<span class="tag">lẻ</span>' : ''}<div class="sub">còn ${fm(c.MetCon)} m · nhập ${dmy(c.NgayNhap)}${c.ViTri ? ' · 📍' + esc(c.ViTri) : ''}</div></div>
-      <input type="number" step="0.01" inputmode="decimal" placeholder="mét" value="${s != null ? s : ''}" data-c="${esc(c.MaCay)}" oninput="xMet(this.dataset.c,this.value)"></div>`;
-  }).join('') : '<div class="empty">Mã vải này đã hết tồn kho.</div>';
+    const on = c.MaCay in S.x.sel;
+    return `<div class="xrow pick ${on ? 'on' : ''}" data-c="${esc(c.MaCay)}" onclick="xTick(this.dataset.c, !(this.dataset.c in S.x.sel))">
+      <input type="checkbox" ${on ? 'checked' : ''} style="pointer-events:none">
+      <div class="l"><b>${esc(c.MaCay)}</b> ${isLe(c) ? '<span class="tag">lẻ</span>' : ''}<div class="sub">nhập ${dmy(c.NgayNhap)}${c.ViTri ? ' · 📍' + esc(c.ViTri) : ''}</div></div>
+      <b style="flex:none;font-size:16px">${fm(c.MetCon)} m</b></div>`;
+  }).join('') : '<div class="empty">Mã vải này không còn cây nào trong kho.</div>';
   xSum();
 }
 function xTick(ma, on) { const c = S.data.cay.find(x => String(x.MaCay) === ma); if (on) S.x.sel[ma] = r2(c.MetCon); else delete S.x.sel[ma]; xList(); }
@@ -435,12 +436,13 @@ function xSum() {
   $('#xSum').innerHTML = ks.length ? `Đã chọn <b>${ks.length} cây</b><br>Tổng <b style="color:var(--blue);font-size:16px">${fm(t)} m</b>` : 'Chưa chọn cây nào';
 }
 function xFifo() {
-  let can = r2(($('#xCan').value || '').replace(',', '.'));
+  const can = r2(($('#xCan').value || '').replace(',', '.'));
   if (!(can > 0)) return toast('Nhập số mét cần xuất', true);
-  S.x.sel = {};
-  for (const c of xCays()) { if (can <= 0) break; const lay = r2(Math.min(+c.MetCon, can)); S.x.sel[c.MaCay] = lay; can = r2(can - lay); }
+  S.x.sel = {}; let tong = 0;
+  for (const c of xCays()) { if (tong >= can) break; S.x.sel[c.MaCay] = r2(c.MetCon); tong = r2(tong + +c.MetCon); }
   xList();
-  if (can > 0) toast('Không đủ vải! Còn thiếu ' + fm(can) + ' m', true);
+  if (tong < can) toast('Không đủ vải! Còn thiếu ' + fm(can - tong) + ' m', true);
+  else if (tong > can) toast('Đã chọn đủ cây: ' + fm(tong) + ' m (dư ' + fm(tong - can) + ' m)');
 }
 function xuat() {
   const items = Object.keys(S.x.sel).map(k => ({ maCay: k, soMet: S.x.sel[k] }));
