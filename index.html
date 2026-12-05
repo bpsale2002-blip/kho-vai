@@ -25,8 +25,13 @@ nav button.on{color:var(--blue);font-weight:700}
 .sum div{background:#fff;border:1px solid var(--line);border-radius:12px;padding:10px;text-align:center}
 .sum b{display:block;font-size:19px;color:var(--blue)}
 .sum span{font-size:12px;color:var(--muted)}
-.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:10px;margin-bottom:12px}
-.vai{background:#fff;border:2px solid var(--line);border-radius:12px;padding:12px;cursor:pointer}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin-bottom:12px}
+.vai{background:#fff;border:2px solid var(--line);border-radius:12px;padding:0;overflow:hidden;cursor:pointer}
+.vai .img{height:96px;background:#eef3fa;display:flex;align-items:center;justify-content:center;color:#9fb2c8;font-size:12px}
+.vai .img img{width:100%;height:100%;object-fit:cover;display:block}
+.vai .bd{padding:9px 11px 11px}
+.thumb{width:46px;height:46px;border-radius:8px;object-fit:cover;cursor:pointer;flex:none;background:#eef3fa}
+.bigimg{width:100%;max-height:60vh;object-fit:contain;border-radius:10px;background:#eef3fa;min-height:160px;display:block}
 .vai.sel{border-color:var(--blue2);background:var(--light)}
 .vai.low{border-left:6px solid var(--orange)}
 .vai .ma{font-weight:800;font-size:18px;color:var(--blue)}
@@ -212,26 +217,75 @@ const vaiOptions = (sel, withTon) => S.data.maVai.map(v => {
 function viewTon() {
   const con = cayCon();
   const tong = con.reduce((a, c) => a + +c.MetCon, 0);
-  let h = `<div class="sum"><div><b>${fm(tong)}</b><span>mét tồn</span></div><div><b>${con.length}</b><span>cây vải</span></div><div><b>${con.filter(isLe).length}</b><span>cây lẻ</span></div></div><div class="grid">`;
-  S.data.maVai.forEach(v => {
+  let h = `<div class="sum"><div><b>${fm(tong)}</b><span>mét tồn</span></div><div><b>${con.length}</b><span>cây vải</span></div><div><b>${con.filter(isLe).length}</b><span>cây lẻ</span></div></div>`;
+  if (S.selVai) {
+    const id = hinhVai(S.selVai);
+    h += `<div class="card"><h3 style="display:flex;align-items:center;gap:10px">
+      ${id ? `<img class="thumb" src="${imgUrl(id, 200)}" alt="" data-v="${esc(S.selVai)}" onclick="moAnh(this.dataset.v)">` : `<button class="mini" style="margin:0" data-v="${esc(S.selVai)}" onclick="moAnh(this.dataset.v)">📷 Thêm ảnh</button>`}
+      <span style="flex:1">Cây vải ${esc(S.selVai)} · ${esc(tenVai(S.selVai))}</span>
+      <button class="mini" style="margin:0" onclick="moTem(cayCon().filter(c=>String(c.MaVai)===S.selVai).map(c=>c.MaCay))">🖨 In tem</button>
+      <button class="mini" style="margin:0" onclick="selVai(S.selVai)">✕</button></h3>
+      <input placeholder="🔍 Tìm mã cây, lô, NCC, vị trí…" value="${esc(S.q)}" oninput="S.q=this.value;dsCay()"><div id="ds"></div></div>`;
+  }
+  h += `<input placeholder="🔍 Tìm mã hoặc tên vải…" value="${esc(S.tq || '')}" oninput="S.tq=this.value;gridTon()" style="margin-bottom:10px"><div class="grid" id="grid"></div>`;
+  $('#main').innerHTML = h;
+  gridTon();
+  if (S.selVai) dsCay();
+}
+function gridTon() {
+  const con = cayCon(), q = String(S.tq || '').trim().toLowerCase();
+  const list = S.data.maVai.filter(v => !q || (String(v.MaVai) + ' ' + v.TenVai).toLowerCase().includes(q));
+  $('#grid').innerHTML = list.length ? list.map(v => {
     const ma = String(v.MaVai);
     const cs = con.filter(c => String(c.MaVai) === ma);
     const m = cs.reduce((a, c) => a + +c.MetCon, 0);
     const low = +v.TonToiThieu > 0 && m < +v.TonToiThieu;
-    h += `<div class="vai ${S.selVai === ma ? 'sel' : ''} ${low ? 'low' : ''}" data-v="${esc(ma)}" onclick="selVai(this.dataset.v)">
-      <div class="ma">${esc(ma)}</div><div class="ten">${esc(v.TenVai)}${v.KhoVai ? ' · khổ ' + esc(v.KhoVai) : ''}</div>
+    const id = v.HinhAnh;
+    return `<div class="vai ${S.selVai === ma ? 'sel' : ''} ${low ? 'low' : ''}" data-v="${esc(ma)}" onclick="selVai(this.dataset.v)">
+      <div class="img">${id ? `<img src="${imgUrl(id, 400)}" alt="" loading="lazy" onerror="this.remove()">` : 'Chưa có ảnh'}</div>
+      <div class="bd"><div class="ma">${esc(ma)}</div><div class="ten">${esc(v.TenVai)}${v.KhoVai ? ' · khổ ' + esc(v.KhoVai) : ''}</div>
       <div class="met">${fm(m)} <small>m</small></div>
-      <div class="sub">${cs.length} cây${cs.filter(isLe).length ? ' (' + cs.filter(isLe).length + ' lẻ)' : ''}${low ? '<br><b>⚠ Dưới mức tối thiểu ' + fm(v.TonToiThieu) + ' m</b>' : ''}</div></div>`;
-  });
-  h += '</div>';
-  if (S.selVai) {
-    h += `<div class="card"><h3 style="display:flex;justify-content:space-between;align-items:center;gap:8px">Cây vải ${esc(S.selVai)} · ${esc(tenVai(S.selVai))}<button class="mini" onclick="moTem(cayCon().filter(c=>String(c.MaVai)===S.selVai).map(c=>c.MaCay))">🖨 In tem cả mã</button></h3>
-      <input placeholder="🔍 Tìm mã cây, lô, NCC, vị trí…" value="${esc(S.q)}" oninput="S.q=this.value;dsCay()"><div id="ds"></div></div>`;
-  } else h += `<div class="empty">Chạm vào một mã vải để xem từng cây.</div>`;
-  $('#main').innerHTML = h;
-  if (S.selVai) dsCay();
+      <div class="sub">${cs.length} cây${cs.filter(isLe).length ? ' (' + cs.filter(isLe).length + ' lẻ)' : ''}${low ? '<br><b>⚠ Dưới mức tối thiểu ' + fm(v.TonToiThieu) + ' m</b>' : ''}</div></div></div>`;
+  }).join('') : '<div class="empty">Không tìm thấy mã vải.</div>';
 }
-function selVai(ma) { S.selVai = S.selVai === ma ? '' : ma; S.q = ''; viewTon(); }
+function selVai(ma) { S.selVai = S.selVai === ma ? '' : ma; S.q = ''; viewTon(); window.scrollTo(0, 0); }
+
+/* ---------- HÌNH ẢNH VẢI ---------- */
+const imgUrl = (id, w) => 'https://drive.google.com/thumbnail?id=' + encodeURIComponent(id) + '&sz=w' + (w || 400);
+const hinhVai = ma => (S.data.maVai.find(v => String(v.MaVai) === String(ma)) || {}).HinhAnh || '';
+function moAnh(ma) {
+  const id = hinhVai(ma);
+  modal(`<h3 style="margin:0 0 8px;color:var(--blue)">Vải ${esc(ma)} · ${esc(tenVai(ma))}</h3>
+    ${id ? `<img class="bigimg" src="${imgUrl(id, 1200)}" alt="">` : '<div class="empty">Mã vải này chưa có ảnh.</div>'}
+    <button class="btn full" data-v="${esc(ma)}" onclick="chonAnh(this.dataset.v)">📷 ${id ? 'Đổi ảnh' : 'Chụp / chọn ảnh'}</button>`);
+}
+function chonAnh(ma) {
+  const inp = document.createElement('input');
+  inp.type = 'file'; inp.accept = 'image/*';
+  inp.onchange = () => { if (inp.files[0]) guiAnh(ma, inp.files[0]); };
+  inp.click();
+}
+function nenAnh(file, max, q) {
+  return new Promise((res, rej) => {
+    const img = new Image(), url = URL.createObjectURL(file);
+    img.onload = () => {
+      const k = Math.min(1, max / Math.max(img.width, img.height));
+      const c = document.createElement('canvas');
+      c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+      URL.revokeObjectURL(url); res(c.toDataURL('image/jpeg', q));
+    };
+    img.onerror = () => rej(new Error('Không đọc được ảnh'));
+    img.src = url;
+  });
+}
+async function guiAnh(ma, file) {
+  await run(async () => {
+    const data = await nenAnh(file, 1200, 0.82);
+    await api('luuHinh', { maVai: ma, data, mime: 'image/jpeg' });
+    closeModal(); toast('Đã lưu ảnh vải ' + ma); render();
+  });
+}
 function dsCay() {
   const q = S.q.trim().toLowerCase();
   const list = cayCon().filter(c => String(c.MaVai) === S.selVai)
@@ -489,8 +543,8 @@ function viewMa() {
     <div><label>Tồn tối thiểu (m)</label><input id="mMin" type="number" inputmode="decimal" value="${esc(e.TonToiThieu)}" placeholder="Báo khi thấp hơn"></div></div>
     <label>Ghi chú</label><input id="mGc" value="${esc(e.GhiChu)}">
     <button class="btn full" onclick="luuMa()">Lưu</button>${S.editMa ? '<button class="btn ghost full" onclick="S.editMa=null;viewMa()">Hủy sửa</button>' : ''}</div>
-    <div class="card"><h3>Danh mục mã vải</h3><table><tr><th>Mã</th><th>Tên</th><th class="n">Tối thiểu</th><th></th></tr>
-    ${S.data.maVai.map(v => `<tr><td><b>${esc(v.MaVai)}</b></td><td>${esc(v.TenVai)}${v.KhoVai ? '<div class="sub">khổ ' + esc(v.KhoVai) + '</div>' : ''}</td><td class="n">${fm(v.TonToiThieu)}</td>
+    <div class="card"><h3>Danh mục mã vải</h3><table><tr><th>Ảnh</th><th>Mã</th><th>Tên</th><th class="n">Tối thiểu</th><th></th></tr>
+    ${S.data.maVai.map(v => `<tr><td>${v.HinhAnh ? `<img class="thumb" src="${imgUrl(v.HinhAnh, 200)}" alt="" loading="lazy" data-v="${esc(v.MaVai)}" onclick="moAnh(this.dataset.v)">` : `<button class="mini" style="margin:0" data-v="${esc(v.MaVai)}" onclick="moAnh(this.dataset.v)">📷</button>`}</td><td><b>${esc(v.MaVai)}</b></td><td>${esc(v.TenVai)}${v.KhoVai ? '<div class="sub">khổ ' + esc(v.KhoVai) + '</div>' : ''}</td><td class="n">${fm(v.TonToiThieu)}</td>
       <td class="n"><button class="mini" data-v="${esc(v.MaVai)}" onclick="suaMa(this.dataset.v)">Sửa</button></td></tr>`).join('')}</table>
     <div class="sub" style="margin-top:8px">Thêm / đổi PIN nhân viên trực tiếp trong sheet <b>NhanVien</b>.</div></div>`;
 }
@@ -552,7 +606,8 @@ function moTuHash() {
 }
 function moCay(code) {
   const c = S.data.cay.find(x => String(x.MaCay) === code);
-  modal(`<h3 style="margin:0 0 4px;color:var(--blue)">Cây ${esc(code)}</h3>
+  const hid = hinhVai(c.MaVai);
+  modal(`${hid ? `<img class="bigimg" style="max-height:30vh;margin-bottom:10px" src="${imgUrl(hid, 800)}" alt="">` : ''}<h3 style="margin:0 0 4px;color:var(--blue)">Cây ${esc(code)}</h3>
     <div class="sub">${esc(c.MaVai)} · ${esc(tenVai(c.MaVai))} · còn <b>${fm(c.MetCon)} m</b> / ${fm(c.MetNhap)} m${c.ViTri ? ' · 📍' + esc(c.ViTri) : ''}</div>
     <div style="display:grid;gap:8px;margin-top:12px">
       <button class="btn" data-c="${esc(code)}" onclick="closeModal();diCat(this.dataset.c)">✂️ Cắt lẻ</button>
@@ -632,6 +687,7 @@ function demoApi(action, req) {
       const row = { MaVai:req.MaVai, TenVai:req.TenVai, KhoVai:req.KhoVai, TonToiThieu:+req.TonToiThieu || 0, GhiChu:req.GhiChu };
       const i = DB.maVai.findIndex(v => v.MaVai === req.MaVai); if (i >= 0) DB.maVai[i] = row; else DB.maVai.push(row); break;
     }
+    case 'luuHinh': { const v = DB.maVai.find(x => x.MaVai === req.maVai); if (!v) throw new Error('Mã vải không tồn tại'); v.HinhAnh = ''; v.HinhDemo = 1; break; }
     default: throw new Error('Thao tác không hợp lệ');
   }
   try { localStorage.setItem('khovai_demo', JSON.stringify(DB)); } catch (e) {}
