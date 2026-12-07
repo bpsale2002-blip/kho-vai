@@ -128,6 +128,7 @@ td.n,th.n{text-align:right}
 .pz th,.pz td{border:1px solid #000;padding:5px 6px;color:#000;text-align:left}
 .pz th{font-weight:700;background:#f2f2f2}
 .pz td.n,.pz th.n{text-align:right}
+.bcg{display:grid;grid-template-columns:1fr 1fr;gap:6px}.bcg>div{background:var(--bg);border-radius:8px;padding:6px 8px;display:flex;flex-direction:column}.bcg span{font-size:12px;color:var(--muted)}.bcg b{font-size:16px}
 .pz .ky{display:flex;justify-content:space-around;text-align:center;margin-top:16px}
 .pz .ky>div{flex:1;padding:0 4px}.pz .ky .sp{height:75px}
 @media print{#print.phieu .pz{font-size:13pt}#print.phieu .pz table{font-size:12pt}}
@@ -136,7 +137,7 @@ td.n,th.n{text-align:right}
 <body>
 <header><h1>TỒN KHO VIỆT THẮNG<small id="who">Công ty TNHH Kỹ thuật số Việt Thắng</small></h1><button id="out" style="display:none" onclick="logout()">Đăng xuất</button></header>
 <div id="modeBar" style="display:none"></div>
-<div id="demoBar" class="demo" style="display:none">Bản dùng thử — dữ liệu mẫu, chưa kết nối Google Sheet. PIN thử: <b>1234</b> (quản lý) / <b>5678</b> (thủ kho)</div>
+<div id="demoBar" class="demo" style="display:none">Bản dùng thử — dữ liệu mẫu, chưa kết nối Google Sheet. PIN thử: <b>0712</b> (quản lý) / <b>2027</b> (thủ kho) / <b>1234</b> (chỉ xem)</div>
 <main id="main"></main>
 <nav id="nav" style="display:none"></nav>
 <div id="modal"><div class="box" id="mbox"></div></div>
@@ -215,9 +216,9 @@ function logout() { S.user = null; S.pin = ''; try { localStorage.removeItem('kh
 /* ---------- khung chính ---------- */
 const TABS = [
   { k:'ton', i:'📦', t:'Tồn kho' }, { k:'nhap', i:'📥', t:'Nhập', w:1 }, { k:'xuat', i:'📤', t:'Xuất', w:1 }, { k:'cat', i:'✂️', t:'Cắt lẻ', w:1 },
-  { k:'loi', i:'⚠️', t:'Lỗi', w:1 }, { k:'ls', i:'🕘', t:'Lịch sử' }, { k:'ma', i:'⚙️', t:'Mã vải', ql:true }
+  { k:'loi', i:'⚠️', t:'Lỗi', w:1 }, { k:'ls', i:'🕘', t:'Lịch sử' }, { k:'bc', i:'📊', t:'Báo cáo' }, { k:'ma', i:'⚙️', t:'Mã vải', ql:true }
 ];
-const VT_TABS = [{ k:'vt', i:'📦', t:'Tồn mực & giấy' }, { k:'vtloi', i:'⚠️', t:'Lỗi giấy', w:1 }, { k:'vtls', i:'🕘', t:'Lịch sử' }];
+const VT_TABS = [{ k:'vt', i:'📦', t:'Tồn mực & giấy' }, { k:'vtloi', i:'⚠️', t:'Lỗi giấy', w:1 }, { k:'vtls', i:'🕘', t:'Lịch sử' }, { k:'vtbc', i:'📊', t:'Báo cáo' }];
 function go(k) { S.tab = k; render(); window.scrollTo(0, 0); }
 function setMode(m) { S.mode = m; S.tab = m === 'vt' ? 'vt' : 'ton'; try { localStorage.setItem('khovai_mode', m); } catch (e) {} render(); window.scrollTo(0, 0); }
 function render() {
@@ -230,7 +231,7 @@ function render() {
   $('#modeBar').style.display = 'flex';
   $('#modeBar').innerHTML = `<button class="${S.mode === 'vt' ? '' : 'on'}" onclick="setMode('vai')">🧵 Vải</button><button class="${S.mode === 'vt' ? 'on' : ''}" onclick="setMode('vt')">🎨 Mực & Giấy</button>`;
   $('#nav').innerHTML = (S.mode === 'vt' ? VT_TABS : TABS).filter(t => (!t.ql || isQL()) && !(t.w && isXem())).map(t => `<button class="${S.tab === t.k ? 'on' : ''}" onclick="go('${t.k}')"><span class="i">${t.i}</span>${t.t}</button>`).join('');
-  ({ ton:viewTon, nhap:viewNhap, xuat:viewXuat, cat:viewCat, vt:() => { vtInit(); S.vt.tab = 'ton'; viewVt(); }, vtls:() => { vtInit(); S.vt.tab = 'ls'; viewVt(); }, loi:viewLoi, vtloi:viewVtLoi, ls:viewLs, ma:viewMa })[S.tab]();
+  ({ ton:viewTon, nhap:viewNhap, xuat:viewXuat, cat:viewCat, vt:() => { vtInit(); S.vt.tab = 'ton'; viewVt(); }, vtls:() => { vtInit(); S.vt.tab = 'ls'; viewVt(); }, loi:viewLoi, vtloi:viewVtLoi, ls:viewLs, bc:() => viewBc('vai'), vtbc:() => viewBc('vt'), ma:viewMa })[S.tab]();
 }
 
 /* ---------- dữ liệu dùng chung ---------- */
@@ -800,6 +801,67 @@ function lsList() {
       <div class="r"><b style="color:${g.Loai === 'NHAP' || g.Loai === 'TRADU' ? 'var(--green)' : g.Loai === 'XUAT' ? 'var(--blue)' : g.Loai === 'CATLE' ? 'var(--orange)' : 'var(--muted)'}">${(g.Loai === 'XUAT' || g.Loai === 'CATLE' || g.Loai === 'LOI') ? '−' : (+g.SoMet > 0 ? '+' : '')}${fm(g.SoMet)} m</b>
       <div class="sub">${fm(g.MetTruoc)} → ${fm(g.MetSau)}</div></div></div>`).join('') : '<div class="empty">Không có giao dịch nào.</div>'}</div>`;
   $('#lsOut').innerHTML = h;
+}
+
+/* ---------- BÁO CÁO THÁNG: đầu kỳ · nhập · dùng · còn lại theo mã ---------- */
+function viewBc(loai) {
+  S.bcT = S.bcT || today().slice(0, 7);
+  $('#main').innerHTML = `<div class="card"><h3>📊 Báo cáo tháng ${loai === 'vt' ? 'mực & giấy' : 'vải'}</h3>
+    <div class="two"><div><label>Tháng</label><input type="month" value="${S.bcT}" onchange="S.bcT=this.value||today().slice(0,7);bcOut('${loai}')"></div>
+    <div><label>&nbsp;</label><button class="btn ghost full" style="margin:0" onclick="inBc('${loai}')">🖨 In báo cáo</button></div></div>
+    <div class="sub">Còn lại = tồn đầu tháng + nhập − dùng ± điều chỉnh (kiểm kê, hủy). Hàng lỗi chỉ thống kê, không trừ ở đây.</div></div><div id="bcOut"></div>`;
+  bcOut(loai);
+}
+function bcData(loai) {
+  const T = S.bcT, cuoiT = T + '-31', o = {};
+  const get = k => o[k] = o[k] || { dau: 0, nhap: 0, xuat: 0, cat: 0, dung: 0, dc: 0, cuoi: 0 };
+  if (loai === 'vt') {
+    (S.data.vatTu || []).forEach(x => { get(x.MaVT).cuoi = +x.Ton || 0; });
+    (S.data.vtGD || []).forEach(g => { if (g.Loai === 'LOI') return; const d = String(g.Ngay || g.ThoiGian).slice(0, 10), q = +g.SoLuong || 0, r = get(g.MaVT);
+      if (d > cuoiT) r.cuoi -= q;
+      else if (d.slice(0, 7) === T) { if (g.Loai === 'NHAP') r.nhap += q; else if (g.Loai === 'DUNG') r.dung -= q; else r.dc += q; } });
+  } else {
+    S.data.maVai.forEach(v => get(v.MaVai));
+    cayCon().forEach(c => { get(c.MaVai).cuoi += +c.MetCon; });
+    S.data.giaoDich.forEach(g => { if (g.Loai === 'LOI') return; const d = String(g.ThoiGian).slice(0, 10), m = +g.SoMet || 0, r = get(g.MaVai);
+      const delta = { NHAP: m, XUAT: -m, CATLE: -m, TRADU: m }[g.Loai] ?? m;
+      if (d > cuoiT) r.cuoi -= delta;
+      else if (d.slice(0, 7) === T) { if (g.Loai === 'NHAP') r.nhap += m; else if (g.Loai === 'XUAT') r.xuat += m; else if (g.Loai === 'TRADU') r.xuat -= m; else if (g.Loai === 'CATLE') r.cat += m; else r.dc += m; } });
+    Object.values(o).forEach(r => r.dung = r.xuat + r.cat);
+  }
+  Object.values(o).forEach(r => { Object.keys(r).forEach(k => r[k] = r2(r[k])); r.dau = r2(r.cuoi - r.nhap + r.dung - r.dc); });
+  const ten = k => loai === 'vt' ? (x => x ? x.TenVT + (x.Loai ? ' · ' + x.Loai : '') : '')(vtGet(k)) : tenVai(k);
+  const dv = k => loai === 'vt' ? ((vtGet(k) || {}).DonVi || '') : 'm';
+  const nhom = k => loai === 'vt' ? ((vtGet(k) || {}).Nhom || '') : '';
+  const keys = Object.keys(o).filter(k => { const r = o[k]; return r.dau || r.nhap || r.dung || r.dc || r.cuoi; })
+    .sort((a, b) => (NHOM_VT.indexOf(nhom(a)) - NHOM_VT.indexOf(nhom(b))) || String(a).localeCompare(String(b), 'vi', { numeric: true }));
+  return { keys, o, ten, dv, nhom };
+}
+function bcOut(loai) {
+  const { keys, o, ten, dv } = bcData(loai), [y, m] = S.bcT.split('-');
+  if (!keys.length) return $('#bcOut').innerHTML = '<div class="card"><div class="empty">Tháng ' + m + '/' + y + ' chưa có số liệu.</div></div>';
+  const vai = loai !== 'vt', sum = f => keys.reduce((a, k) => a + o[k][f], 0);
+  const cell = (t, v, c) => `<div><span>${t}</span><b style="${c ? 'color:' + c : ''}">${v}</b></div>`;
+  let h = vai ? `<div class="sum"><div><b>${fm(sum('nhap'))}</b><span>mét nhập</span></div><div><b style="color:var(--orange)">${fm(sum('dung'))}</b><span>mét đã dùng</span></div><div><b style="color:var(--green)">${fm(sum('cuoi'))}</b><span>mét còn lại</span></div></div>` : '';
+  h += keys.map(k => { const r = o[k], u = dv(k); return `<div class="card bcc"><h3 style="margin:0 0 6px">${esc(k)} <span class="sub">${esc(ten(k))}</span></h3>
+    <div class="bcg">${cell('Đầu tháng', fm(r.dau) + ' ' + esc(u))}${cell('Nhập', '+' + fm(r.nhap), 'var(--green)')}
+    ${cell('Đã dùng', '−' + fm(r.dung), 'var(--orange)')}${cell('Còn lại', fm(r.cuoi) + ' ' + esc(u), 'var(--blue)')}</div>
+    <div class="sub" style="margin-top:4px">${vai ? `Xuất ${fm(r.xuat)} m · Cắt lẻ ${fm(r.cat)} m` : ''}${r.dc ? `${vai ? ' · ' : ''}Điều chỉnh ${r.dc > 0 ? '+' : ''}${fm(r.dc)}` : ''}</div></div>`; }).join('');
+  $('#bcOut').innerHTML = h;
+}
+function inBc(loai) {
+  const { keys, o, ten, dv } = bcData(loai), [y, m] = S.bcT.split('-'), vai = loai !== 'vt';
+  const p = $('#print'); p.className = 'phieu';
+  p.innerHTML = `<div class="pz"><div class="hd"><div><b>${CTY.ten}</b><br>${CTY.dc}</div><div style="text-align:right">In ngày: ${dmy(today())}</div></div>
+    <h2>BÁO CÁO NHẬP – DÙNG – TỒN ${vai ? 'VẢI' : 'MỰC & GIẤY'} THÁNG ${m}/${y}</h2>
+    <table><tr><th>Mã</th><th>Tên</th><th>ĐVT</th><th class="n">Tồn đầu</th><th class="n">Nhập</th>${vai ? '<th class="n">Xuất</th><th class="n">Cắt lẻ</th>' : ''}<th class="n">Đã dùng</th><th class="n">Điều chỉnh</th><th class="n">Còn lại</th></tr>
+    ${keys.map(k => { const r = o[k]; return `<tr><td><b>${esc(k)}</b></td><td>${esc(ten(k))}</td><td>${esc(dv(k))}</td><td class="n">${fm(r.dau)}</td><td class="n">${fm(r.nhap)}</td>${vai ? `<td class="n">${fm(r.xuat)}</td><td class="n">${fm(r.cat)}</td>` : ''}<td class="n">${fm(r.dung)}</td><td class="n">${r.dc ? fm(r.dc) : ''}</td><td class="n"><b>${fm(r.cuoi)}</b></td></tr>`; }).join('')}
+    ${vai ? `<tr><td colspan="3" style="text-align:right"><b>Tổng cộng</b></td>${['dau', 'nhap', 'xuat', 'cat', 'dung', 'dc', 'cuoi'].map(f => `<td class="n"><b>${fm(keys.reduce((a, k) => a + o[k][f], 0))}</b></td>`).join('')}</tr>` : ''}</table>
+    <div class="ky"><div><b>Người lập</b><br><i>(Ký, ghi rõ họ tên)</i><div class="sp"></div>${esc(S.user.ten)}</div><div><b>Quản lý</b><br><i>(Ký, ghi rõ họ tên)</i><div class="sp"></div></div></div></div>`;
+  let st = document.getElementById('pageSize');
+  if (!st) { st = document.createElement('style'); st.id = 'pageSize'; document.head.appendChild(st); }
+  st.textContent = '@page{size:A4 ' + (vai ? 'landscape' : 'portrait') + ';margin:12mm}';
+  setTimeout(() => { try { window.print(); } catch (e) { toast('Trình duyệt không cho in ở đây', true); } }, 100);
 }
 
 /* ---------- MÃ VẢI (quản lý) ---------- */
