@@ -129,7 +129,7 @@ td.n,th.n{text-align:right}
 .pz th{font-weight:700;background:#f2f2f2}
 .pz td.n,.pz th.n{text-align:right}
 .pz .ky{display:flex;justify-content:space-around;text-align:center;margin-top:16px}
-.pz .ky>div{width:45%}.pz .ky .sp{height:75px}
+.pz .ky>div{flex:1;padding:0 4px}.pz .ky .sp{height:75px}
 @media print{#print.phieu .pz{font-size:13pt}#print.phieu .pz table{font-size:12pt}}
 </style>
 </head>
@@ -540,11 +540,14 @@ function cForm() {
     <div style="display:flex;gap:8px"><input id="cMet" type="number" step="0.01" inputmode="decimal" placeholder="Số mét cắt" oninput="cPv()"><button class="btn ghost" style="white-space:nowrap" onclick="$('#cMet').value=${r2(c.MetCon)};cPv()">Lấy hết</button></div>
     <div class="pv" id="cPv"></div>
     <label>Mục đích</label><div class="chips">${MUC.map(m => `<button class="${S.c.muc === m ? 'on' : ''}" data-m="${esc(m)}" onclick="S.c.muc=this.dataset.m;document.querySelectorAll('.chips button').forEach(b=>b.classList.toggle('on',b===this))">${esc(m)}</button>`).join('')}</div>
+    <label>Người cắt</label><input id="cNguoi" list="cNguoiList" placeholder="Tên người cắt vải" value="${esc(lsGet('khovai_nguoicat'))}">
+    <datalist id="cNguoiList">${[...new Set(S.data.giaoDich.map(g => g.NguoiCat).filter(Boolean))].map(n => `<option value="${esc(n)}">`).join('')}</datalist>
     <div class="two"><div><label>Khách / người nhận</label><input id="cKhach" placeholder="VD: Chị Lan"></div>
     <div><label>Mã đơn</label><input id="cDon" placeholder="Không bắt buộc"></div></div>
     <label>Ghi chú</label><input id="cGc" placeholder="Không bắt buộc">
     <button class="btn full" onclick="catLe()">✂️ Lưu cắt lẻ</button></div>`;
 }
+function lsGet(k) { try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } }
 function cPv() {
   const c = cCay(), m = cMet();
   if (!(m > 0)) return $('#cPv').innerHTML = '';
@@ -555,9 +558,11 @@ async function catLe() {
   const c = cCay(), m = cMet();
   if (!(m > 0)) return toast('Nhập số mét cắt', true);
   if (m > r2(c.MetCon)) return toast('Cây ' + c.MaCay + ' chỉ còn ' + fm(c.MetCon) + ' m', true);
-  const khach = $('#cKhach').value.trim(), don = $('#cDon').value.trim(), gc = $('#cGc').value.trim();
+  const khach = $('#cKhach').value.trim(), don = $('#cDon').value.trim(), gc = $('#cGc').value.trim(), nguoiCat = $('#cNguoi').value.trim();
+  if (!nguoiCat) return toast('Nhập tên người cắt', true);
+  try { localStorage.setItem('khovai_nguoicat', nguoiCat); } catch (e) {}
   await run(async () => {
-    const r = await api('xuatKho', { loai: 'CATLE', items: [{ maCay: c.MaCay, soMet: m }], maDon: don, nguoiNhan: khach, ghiChu: [S.c.muc, gc].filter(Boolean).join(' · ') });
+    const r = await api('xuatKho', { loai: 'CATLE', items: [{ maCay: c.MaCay, soMet: m }], maDon: don, nguoiNhan: khach, nguoiCat, ghiChu: [S.c.muc, gc].filter(Boolean).join(' · ') });
     toast('Đã cắt ' + fm(m) + ' m từ cây ' + c.MaCay);
     S.c.q = ''; viewCat();
     if (r.soPhieu) moPhieu(r.soPhieu);
@@ -834,14 +839,14 @@ function phieuHtml(so) {
   return `<div class="pz">
     <div class="hd"><div><b>${CTY.ten}</b><br>${CTY.dc}</div><div style="text-align:right">Số: <b>${esc(so)}</b><br>Ngày: ${dmy(g0.ThoiGian)}</div></div>
     <h2>${cat ? 'PHIẾU CẮT LẺ VẢI' : 'PHIẾU XUẤT KHO VẢI'}</h2>
-    <div class="info"><div>Người nhận: <b>${esc(g0.NguoiNhan) || '……………………………………'}</b></div>
+    <div class="info">${cat ? `<div>Người cắt: <b>${esc(g0.NguoiCat) || '……………………………………'}</b></div>` : ''}<div>Người nhận: <b>${esc(g0.NguoiNhan) || '……………………………………'}</b></div>
       <div>Mã đơn / phiếu SX: <b>${esc(g0.MaDon) || '……………………'}</b></div>
       ${g0.GhiChu ? `<div>${cat ? 'Mục đích' : 'Ghi chú'}: ${esc(g0.GhiChu)}</div>` : ''}</div>
     <table><tr><th style="text-align:center">STT</th><th>Mã cây</th><th>Vải</th><th>Vị trí</th><th class="n">Số mét ${cat ? 'cắt' : 'xuất'}</th><th class="n">Cây còn lại</th>${cat ? '' : '<th class="n" style="min-width:62px">Số dư (m)</th>'}<th style="width:30px;text-align:center">✓</th></tr>
     ${rs.map((g, i) => `<tr><td style="text-align:center">${i + 1}</td><td>${esc(g.MaCay)}</td><td>${esc(g.MaVai)} ${esc(tenVai(g.MaVai))}</td><td><b>${esc(vtG(g))}</b></td><td class="n">${fm(g.SoMet)}</td><td class="n">${fm(g.MetSau)}</td>${cat ? '' : `<td class="n"><b>${du[g.MaCay] ? fm(du[g.MaCay]) : ''}</b></td>`}<td></td></tr>`).join('')}
     <tr><td colspan="4" style="text-align:right"><b>Tổng cộng (${rs.length} cây)</b></td><td class="n"><b>${fm(tong)} m</b></td><td></td>${cat ? '' : `<td class="n"><b>${coDu ? fm(tDu) + ' m' : ''}</b></td>`}<td></td></tr></table>
     ${cat ? '' : `<div class="info" style="margin-top:6px">${coDu ? `Thực dùng: <b>${fm(tong - tDu)} m</b> (xuất ${fm(tong)} m − dư ${fm(tDu)} m). Số dư đã nhập lại kho thành cây lẻ.` : '<i>Số dư: người nhận ghi số mét còn thừa của từng cây vào cột “Số dư”, trả lại kho để thủ kho nhập vào phần lẻ.</i>'}</div>`}
-    <div class="ky"><div><b>Thủ kho xuất</b><br><i>(Ký, ghi rõ họ tên)</i><div class="sp"></div>${esc(g0.NguoiThucHien)}</div>
+    <div class="ky">${cat ? `<div><b>Người cắt</b><br><i>(Ký, ghi rõ họ tên)</i><div class="sp"></div>${esc(g0.NguoiCat)}</div>` : ''}<div><b>${cat ? 'Người xuất' : 'Thủ kho xuất'}</b><br><i>(Ký, ghi rõ họ tên)</i><div class="sp"></div>${esc(g0.NguoiThucHien)}</div>
       <div><b>Người nhận</b><br><i>(Ký, ghi rõ họ tên)</i><div class="sp"></div>${esc(g0.NguoiNhan)}</div></div>
   </div>`;
 }
@@ -1002,7 +1007,7 @@ function demoApi(action, req) {
       req.items.forEach(it => { const c = findCay(it.maCay); if (it.soMet > r2(c.MetCon) + 0.001) throw new Error('Cây ' + c.MaCay + ' chỉ còn ' + c.MetCon + ' m'); });
       let tong = 0; const so = (req.loai === 'CATLE' ? 'CL-' : 'PX-') + today().slice(2).replace(/-/g, '') + '-' + String(new Set(DB.gd.filter(g => g.SoPhieu).map(g => g.SoPhieu)).size + 1).padStart(3, '0');
       req.items.forEach(it => { const c = findCay(it.maCay); const t = r2(c.MetCon); let s = r2(t - it.soMet); if (s < 0.05) s = 0; c.MetCon = s; c.TrangThai = s ? 'Còn' : 'Hết'; tong += it.soMet;
-        log({ Loai:(req.loai === 'CATLE' || req.loai === 'LOI') ? req.loai : 'XUAT', MaCay:c.MaCay, MaVai:c.MaVai, SoMet:r2(it.soMet), MetTruoc:t, MetSau:s, MaDon:req.maDon, NguoiNhan:req.nguoiNhan, GhiChu:req.ghiChu, SoPhieu:so, ViTri:c.ViTri }); });
+        log({ Loai:(req.loai === 'CATLE' || req.loai === 'LOI') ? req.loai : 'XUAT', MaCay:c.MaCay, MaVai:c.MaVai, SoMet:r2(it.soMet), MetTruoc:t, MetSau:s, MaDon:req.maDon, NguoiNhan:req.nguoiNhan, GhiChu:req.ghiChu, SoPhieu:so, ViTri:c.ViTri, NguoiCat:req.nguoiCat || '' }); });
       out = { tong: r2(tong), soCay: req.items.length, soPhieu: so }; break;
     }
     case 'kiemKe': {
