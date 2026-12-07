@@ -237,6 +237,10 @@ function render() {
 const cayCon = () => S.data.cay.filter(c => c.TrangThai !== 'Đã hủy' && r2(c.MetCon) > 0);
 const tenVai = ma => (S.data.maVai.find(v => String(v.MaVai) === String(ma)) || {}).TenVai || '';
 const isLe = c => r2(c.MetCon) < r2(c.MetNhap);
+// Vị trí "Chồng X · Lớp N" hoặc "Lớp N": lớp tính từ dưới lên → lớp lớn (trên cùng) xếp trước
+const vtKey = v => { v = String(v || '').trim(); const x = v.match(/^(?:Chồng (.+?) · )?Lớp (\d+)$/); return x ? { ch: x[1] || '', lop: +x[2] } : { ch: v || '\uffff', lop: -1 }; };
+const cmpVt = (a, b) => { const x = vtKey(a), y = vtKey(b); return x.ch.localeCompare(y.ch, 'vi', { numeric: true }) || (y.lop - x.lop); };
+const cmpCay = (a, b) => (isLe(b) - isLe(a)) || cmpVt(a.ViTri, b.ViTri) || String(a.NgayNhap).localeCompare(String(b.NgayNhap)) || String(a.MaCay).localeCompare(String(b.MaCay));
 const vaiOptions = (sel, withTon) => S.data.maVai.map(v => {
   const ma = String(v.MaVai);
   const ton = withTon ? ' — tồn ' + fm(cayCon().filter(c => String(c.MaVai) === ma).reduce((a, c) => a + +c.MetCon, 0)) + ' m' : '';
@@ -320,7 +324,7 @@ function dsCay() {
   const q = S.q.trim().toLowerCase();
   const list = cayCon().filter(c => String(c.MaVai) === S.selVai)
     .filter(c => !q || [c.MaCay, c.SoLo, c.NhaCungCap, c.ViTri, c.GhiChu].join(' ').toLowerCase().includes(q))
-    .sort((a, b) => String(a.NgayNhap).localeCompare(String(b.NgayNhap)) || String(a.MaCay).localeCompare(String(b.MaCay)));
+    .sort(cmpCay);
   $('#ds').innerHTML = list.length ? list.map(c => {
     const pct = Math.max(0, Math.min(100, r2(c.MetCon) / (r2(c.MetNhap) || 1) * 100));
     const chuaDung = r2(c.MetCon) === r2(c.MetNhap);
@@ -440,8 +444,7 @@ function viewXuat() {
   xList();
 }
 function xCays() {
-  return cayCon().filter(c => String(c.MaVai) === S.x.maVai)
-    .sort((a, b) => (isLe(b) - isLe(a)) || String(a.NgayNhap).localeCompare(String(b.NgayNhap)) || String(a.MaCay).localeCompare(String(b.MaCay)));
+  return cayCon().filter(c => String(c.MaVai) === S.x.maVai).sort(cmpCay);
 }
 function xList() {
   const list = xCays();
@@ -824,8 +827,7 @@ const phieuRows = so => S.data.giaoDich.filter(g => String(g.SoPhieu) === String
 const duPhieu = so => { const o = {}; S.data.giaoDich.forEach(g => { if (String(g.SoPhieu) === String(so) && g.Loai === 'TRADU') o[g.MaCay] = r2((o[g.MaCay] || 0) + +g.SoMet); }); return o; };
 // Chồng tăng dần; trong 1 chồng lớp lớn (trên cùng) lên trước — lớp tính từ dưới lên
 const vtG = g => String(g.ViTri || vtCay(g.MaCay));
-const vtKey = g => { const v = vtG(g), x = v.match(/^Chồng (.+?) · Lớp (\d+)$/); return x ? { ch: x[1], lop: +x[2], v } : { ch: v || '\uffff', lop: -1, v }; };
-const cmpViTri = (a, b) => { const x = vtKey(a), y = vtKey(b); return x.ch.localeCompare(y.ch, 'vi', { numeric: true }) || (y.lop - x.lop) || String(a.MaCay).localeCompare(String(b.MaCay)); };
+const cmpViTri = (a, b) => cmpVt(vtG(a), vtG(b)) || String(a.MaCay).localeCompare(String(b.MaCay));
 function phieuHtml(so) {
   const rs = phieuRows(so).sort(cmpViTri), g0 = rs[0], cat = g0.Loai === 'CATLE';
   const tong = rs.reduce((a, g) => a + +g.SoMet, 0), du = cat ? {} : duPhieu(so), tDu = Object.values(du).reduce((a, b) => a + b, 0), coDu = Object.keys(du).length;
