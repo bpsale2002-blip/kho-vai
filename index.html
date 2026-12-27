@@ -360,6 +360,11 @@ function moHuy(ma) {
 }
 
 /* ---------- NHẬP KHO ---------- */
+function chenMet(ch) {
+  const t = $('#nMet'), a = t.selectionStart ?? t.value.length, b = t.selectionEnd ?? a;
+  t.value = t.value.slice(0, a) + ch + t.value.slice(b); t.selectionStart = t.selectionEnd = a + ch.length;
+  t.focus(); pvNhap();
+}
 function parseMet(txt) {
   const ok = [], bad = [];
   String(txt).split(/[\s;+]+/).filter(Boolean).forEach(tk => {
@@ -384,7 +389,8 @@ function viewNhap() {
     <div class="sub" id="nChong"></div>
     <datalist id="nccList">${[...new Set(S.data.cay.map(c => c.NhaCungCap).filter(Boolean))].map(n => `<option value="${esc(n)}">`).join('')}</datalist>
     <label>Số mét từng cây — <b>mỗi dòng là 1 lớp</b></label>
-    <textarea id="nMet" inputmode="decimal" style="min-height:150px" placeholder="Mỗi dòng = 1 lớp, mỗi số = 1 cây (cách nhau bằng dấu cách).&#10;VD:&#10;164 165 152 160 158 161 150&#10;163 159 157 160 162 155 158&#10;Viết 100x7 = 7 cây, mỗi cây 100 m" oninput="pvNhap()"></textarea>
+    <textarea id="nMet" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" style="min-height:150px" placeholder="Mỗi dòng = 1 lớp, mỗi số = 1 cây (cách nhau bằng dấu cách).&#10;VD:&#10;164 165 152 160 158 161 150&#10;163 159 157 160 162 155 158&#10;Viết 100x7 = 7 cây, mỗi cây 100 m" oninput="pvNhap()"></textarea>
+    <div style="display:flex;gap:8px;margin-top:6px"><button type="button" class="btn ghost" style="flex:1;margin:0" onpointerdown="event.preventDefault()" onclick="chenMet(' ')">␣ Cách (cây tiếp)</button><button type="button" class="btn ghost" style="flex:1;margin:0" onpointerdown="event.preventDefault()" onclick="chenMet('\\n')">↵ Xuống dòng (lớp mới)</button></div>
     <div class="pv" id="nPv">Chưa có cây nào.</div>
     <label>Ghi chú</label><input id="nGc" placeholder="Không bắt buộc">
     <button class="btn full" onclick="nhap()">Lưu nhập kho</button></div><div id="nKq"></div>`;
