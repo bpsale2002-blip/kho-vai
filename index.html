@@ -216,7 +216,7 @@ function logout() { S.user = null; S.pin = ''; try { localStorage.removeItem('kh
 /* ---------- khung chính ---------- */
 const TABS = [
   { k:'ton', i:'📦', t:'Tồn kho' }, { k:'nhap', i:'📥', t:'Nhập', w:1 }, { k:'xuat', i:'📤', t:'Xuất', w:1 }, { k:'cat', i:'✂️', t:'Cắt lẻ', w:1 },
-  { k:'loi', i:'⚠️', t:'Lỗi', w:1 }, { k:'ls', i:'🕘', t:'Lịch sử' }, { k:'bc', i:'📊', t:'Báo cáo' }, { k:'ma', i:'⚙️', t:'Mã vải', ql:true }
+  { k:'loi', i:'⚠️', t:'Lỗi', w:1 }, { k:'ls', i:'🕘', t:'Lịch sử' }, { k:'bc', i:'📊', t:'Báo cáo' }, { k:'ma', i:'⚙️', t:'Mã vải', w:1 }
 ];
 const VT_TABS = [{ k:'vt', i:'📦', t:'Tồn mực & giấy' }, { k:'vtloi', i:'⚠️', t:'Lỗi giấy', w:1 }, { k:'vtls', i:'🕘', t:'Lịch sử' }, { k:'vtbc', i:'📊', t:'Báo cáo' }];
 function go(k) { S.tab = k; render(); window.scrollTo(0, 0); }
