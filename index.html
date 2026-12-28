@@ -260,7 +260,7 @@ function viewTon() {
       <span style="flex:1">Cây vải ${esc(S.selVai)} · ${esc(tenVai(S.selVai))}</span>
       <button class="mini" style="margin:0" onclick="moTem(cayCon().filter(c=>String(c.MaVai)===S.selVai).map(c=>c.MaCay))">🖨 In tem</button>
       <button class="mini" style="margin:0" onclick="selVai(S.selVai)">✕</button></h3>
-      <input placeholder="🔍 Tìm mã cây, lô, NCC, vị trí…" value="${esc(S.q)}" oninput="S.q=this.value;dsCay()"><div id="ds"></div></div>`;
+      <input placeholder="🔍 Gõ số mét hoặc mã cây, vị trí…" value="${esc(S.q)}" oninput="S.q=this.value;dsCay()"><div id="ds"></div></div>`;
   }
   h += `<input placeholder="🔍 Tìm mã hoặc tên vải…" value="${esc(S.tq || '')}" oninput="S.tq=this.value;gridTon()" style="margin-bottom:10px"><div class="grid" id="grid"></div>`;
   $('#main').innerHTML = h;
@@ -321,10 +321,14 @@ async function guiAnh(ma, file) {
     closeModal(); toast('Đã lưu ảnh vải ' + ma); render();
   });
 }
+// Gõ số → tìm theo số mét còn của cây; gõ chữ → tìm mã cây, vị trí…
+const timCay = (q, c, extra) => { q = String(q || '').trim().toLowerCase().replace(',', '.'); if (!q) return true;
+  if (/^\d+(\.\d*)?$/.test(q)) return String(r2(c.MetCon)).startsWith(q);
+  return [c.MaCay].concat(extra).join(' ').toLowerCase().includes(q); };
 function dsCay() {
   const q = S.q.trim().toLowerCase();
   const list = cayCon().filter(c => String(c.MaVai) === S.selVai)
-    .filter(c => !q || [c.MaCay, c.SoLo, c.NhaCungCap, c.ViTri, c.GhiChu].join(' ').toLowerCase().includes(q))
+    .filter(c => timCay(q, c, [c.SoLo, c.NhaCungCap, c.ViTri, c.GhiChu]))
     .sort(cmpCay);
   $('#ds').innerHTML = list.length ? list.map(c => {
     const pct = Math.max(0, Math.min(100, r2(c.MetCon) / (r2(c.MetNhap) || 1) * 100));
@@ -522,7 +526,7 @@ function viewCat() {
     <div class="sub">Cắt một phần cây để test màu, gửi mẫu khách hoặc ép mẫu. Phần còn lại vẫn nằm trong kho dưới dạng cây lẻ.</div>
     <label>Mã vải</label><select onchange="S.c.maVai=this.value;S.c.maCay='';cList()">${vaiOptions(S.c.maVai, true)}</select>
     <label>Chọn cây (cây lẻ và cây ít mét xếp trước)</label>
-    <input placeholder="🔍 Tìm mã cây, vị trí…" value="${esc(S.c.q)}" oninput="S.c.q=this.value;cList()">
+    <input placeholder="🔍 Gõ số mét hoặc mã cây…" value="${esc(S.c.q)}" oninput="S.c.q=this.value;cList()">
     <div id="cList" style="max-height:320px;overflow:auto;margin-top:6px"></div>
     <div id="cForm"></div></div>
     <div class="card"><h3>📊 Cắt lẻ tháng này</h3><div id="cTk"></div></div>`;
@@ -541,7 +545,7 @@ function cCays() {
 function cList() {
   if (S.c.maCay && !cayCon().some(c => String(c.MaCay) === S.c.maCay)) S.c.maCay = '';
   const q = S.c.q.trim().toLowerCase();
-  const list = cCays().filter(c => !q || [c.MaCay, c.ViTri, c.SoLo].join(' ').toLowerCase().includes(q));
+  const list = cCays().filter(c => timCay(q, c, [c.ViTri, c.SoLo]));
   $('#cList').innerHTML = list.length ? list.map(c => `<div class="xrow pick ${S.c.maCay === String(c.MaCay) ? 'on' : ''}" data-c="${esc(c.MaCay)}" onclick="S.c.maCay=this.dataset.c;cList()">
       <input type="radio" tabindex="-1" ${S.c.maCay === String(c.MaCay) ? 'checked' : ''}>
       <div class="l"><b>${esc(c.MaCay)}</b> ${isLe(c) ? '<span class="tag">lẻ</span>' : ''}<div class="sub">nhập ${dmy(c.NgayNhap)}${c.ViTri ? ' · 📍' + esc(c.ViTri) : ''}</div></div>
