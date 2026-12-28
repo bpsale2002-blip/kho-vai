@@ -446,7 +446,7 @@ function viewXuat() {
     <label>Cần khoảng bao nhiêu mét? (tự chọn nguyên cây)</label>
     <div style="display:flex;gap:8px"><input id="xCan" type="number" inputmode="decimal" placeholder="VD: 350"><button class="btn ghost" style="white-space:nowrap" onclick="xFifo()">Tự chọn</button></div>
     <div class="sub" style="margin-top:4px">Xuất <b>nguyên cây</b> theo số mét từng cây, chạm vào cây để chọn. Cây đã xuất sẽ không hiện lại. Muốn lấy một phần cây thì dùng <b>Cắt lẻ</b>.</div>
-    <input id="xQ" placeholder="🔍 Gõ mã cây để tìm (VD: 15 hoặc 8048-261228-15)" value="${esc(S.x.q || '')}" oninput="S.x.q=this.value;xList()" style="margin-top:10px" autocomplete="off">
+    <input id="xQ" placeholder="🔍 Gõ số mét để tìm cây (VD: 148)" inputmode="decimal" value="${esc(S.x.q || '')}" oninput="S.x.q=this.value;xList()" style="margin-top:10px" autocomplete="off">
     <div id="xList" style="margin-top:8px"></div>
     <div class="sticky"><div id="xSum" class="sub"></div><button class="btn" onclick="xuat()">Xuất kho</button></div></div>`;
   xList();
@@ -456,11 +456,12 @@ function xCays() {
   return cayCon().filter(c => String(c.MaVai) === S.x.maVai).sort((a, b) => (isLe(b) - isLe(a)) || String(a.NgayNhap).localeCompare(String(b.NgayNhap)) || cmpMa(a, b));
 }
 function xList() {
-  const q = String(S.x.q || '').trim().toLowerCase(), duoi = /^\d{1,3}$/.test(q) ? '-' + q.padStart(2, '0') : null;
-  const khop = c => { if (!q) return true; const ma = String(c.MaCay), duoiMa = ma.slice(String(c.MaVai).length + 1);
-    if (duoi) return ma.endsWith(duoi); return [q.includes('-') ? ma : duoiMa, c.ViTri, c.SoLo].join(' ').toLowerCase().includes(q); };
+  const q = String(S.x.q || '').trim().toLowerCase().replace(',', '.'), soMet = /^\d+(\.\d*)?$/.test(q);
+  const met = c => String(r2(c.MetCon));
+  const khop = c => { if (!q) return true; if (soMet) return met(c).startsWith(q); return [c.MaCay, c.ViTri, c.SoLo].join(' ').toLowerCase().includes(q); };
   const all = xCays(), chon = all.filter(c => c.MaCay in S.x.sel);
   let tim = all.filter(c => !(c.MaCay in S.x.sel) && khop(c));
+  if (soMet) tim.sort((a, b) => ((met(b) === q) - (met(a) === q)) || (+a.MetCon - +b.MetCon) || cmpMa(a, b));
   const list = chon.concat(tim);
   $('#xList').innerHTML = list.length ? list.map(c => {
     const on = c.MaCay in S.x.sel;
